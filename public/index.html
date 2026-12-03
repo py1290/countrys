@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Country War</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="global-bar" class="global-bar">
+      <span id="phase-indicator">🕊️ صلح</span>
+      <span id="war-timer" class="hidden"></span>
+      <span id="global-msg"></span>
+      <span id="online-count"></span>
+      <button class="lang-btn" onclick="toggleLang()" id="lang-toggle">EN</button>
+    </div>
+
+    <div id="screen-home" class="screen">
+      <div class="card home-card">
+        <div class="home-header">
+          <h1>⚔ Country War</h1>
+          <button class="gear-btn" onclick="showAdminLogin()" title="Admin">⚙</button>
+        </div>
+        <p class="subtitle" data-i18n="subtitle">یک سرور • حداکثر ۵۰ بازیکن</p>
+        <div class="form-group">
+          <label data-i18n="your_name">نام شما</label>
+          <input type="text" id="player-name" maxlength="20" />
+        </div>
+        <p class="hint" data-i18n="pick_hint">یک کشور خالی انتخاب کن:</p>
+        <div id="home-map" class="countries-grid"></div>
+        <p id="home-error" class="error"></p>
+      </div>
+    </div>
+
+    <div id="screen-game" class="screen hidden">
+      <div class="top-bar">
+        <div><span id="my-country-name" class="country-title"></span></div>
+        <div class="stats">
+          💰 <span id="my-money">0</span> &nbsp;
+          📈 <span id="my-income">0</span> &nbsp;
+          ⚔ <span id="my-military">0</span>
+          <span id="nuke-badge" class="hidden">☢️</span>
+        </div>
+      </div>
+      <div class="game-layout">
+        <div class="main-panel">
+          <div class="card">
+            <h3 data-i18n="my_states">ایالت‌های من</h3>
+            <div id="my-states" class="states-list"></div>
+          </div>
+          <div class="card">
+            <h3 data-i18n="actions">اقدامات</h3>
+            <div class="actions">
+              <button class="btn btn-build" onclick="showBuild()" data-i18n="build">ساخت</button>
+              <button class="btn btn-train" onclick="showTrain()" data-i18n="train">آموزش نیرو</button>
+              <button class="btn btn-attack" id="btn-attack" onclick="showAttack()" data-i18n="attack">حمله</button>
+              <button class="btn btn-nuke hidden" id="btn-nuke" onclick="showNuke()" data-i18n="nuke">بمب اتم</button>
+              <button class="btn" onclick="showTransfer()" data-i18n="transfer">انتقال پول</button>
+              <button class="btn" onclick="showStatement()" data-i18n="statement">بیانیه</button>
+              <button class="btn btn-primary" onclick="endTurn()" data-i18n="end_turn">پایان نوبت</button>
+            </div>
+            <div id="action-area"></div>
+            <p id="war-status" class="hint"></p>
+          </div>
+        </div>
+        <div class="side-panel">
+          <div class="card">
+            <h3 data-i18n="countries">کشورها</h3>
+            <div id="all-countries" class="countries-mini"></div>
+          </div>
+          <div class="card">
+            <h3 data-i18n="statements_title">بیانیه‌ها</h3>
+            <div id="statements-list" class="log"></div>
+          </div>
+          <div class="card">
+            <h3 data-i18n="events">رویدادها</h3>
+            <div id="game-log" class="log"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="screen-admin" class="screen hidden">
+      <div class="card admin-card">
+        <h2 data-i18n="admin_panel">⚙ پنل ادمین</h2>
+        <div class="admin-section">
+          <h3 data-i18n="current_status">وضعیت</h3>
+          <div id="admin-status"></div>
+        </div>
+        <div class="admin-section">
+          <h3 data-i18n="war_control">فاز جنگ</h3>
+          <div class="btn-row">
+            <button class="btn btn-success" onclick="adminSetPhase('war')" data-i18n="start_war">شروع جنگ</button>
+            <button class="btn btn-danger" onclick="adminSetPhase('peace')" data-i18n="declare_peace">اعلام صلح</button>
+          </div>
+          <div class="form-group" style="margin-top:10px">
+            <label data-i18n="timed_war">جنگ زمان‌دار (دقیقه)</label>
+            <div style="display:flex;gap:8px">
+              <input type="number" id="war-minutes" value="30" min="1" max="180" style="width:90px" />
+              <button class="btn btn-primary" onclick="adminStartTimedWar()" data-i18n="start_timed">شروع</button>
+            </div>
+          </div>
+        </div>
+        <div class="admin-section">
+          <h3 data-i18n="nuke_control">بمب اتم</h3>
+          <select id="nuke-country"></select>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="btn btn-danger" onclick="adminGiveNuke()" data-i18n="give_nuke">دادن بمب اتم</button>
+            <button class="btn" onclick="adminRemoveNuke()" data-i18n="remove_nuke">گرفتن بمب</button>
+          </div>
+        </div>
+        <div class="admin-section">
+          <h3 data-i18n="un_statement">بیانیه سازمان ملل</h3>
+          <textarea id="un-statement-text" rows="2" maxlength="300" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e2e8f0"></textarea>
+          <button class="btn btn-primary" onclick="adminUNStatement()" style="margin-top:8px" data-i18n="send_msg">ارسال</button>
+        </div>
+        <div class="admin-section">
+          <h3 data-i18n="statement_limit">سقف بیانیه روزانه</h3>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="number" id="statement-limit-input" value="8" min="1" max="50" style="width:80px" />
+            <button class="btn btn-primary" onclick="adminSetLimit()">OK</button>
+          </div>
+        </div>
+        <div class="admin-section">
+          <h3 data-i18n="public_msg">پیام عمومی</h3>
+          <input type="text" id="admin-message" maxlength="200" />
+          <div class="btn-row" style="margin-top:8px">
+            <button class="btn btn-primary" onclick="adminSendMessage()" data-i18n="send_msg">ارسال</button>
+            <button class="btn" onclick="adminClearMessage()" data-i18n="clear_msg">پاک</button>
+          </div>
+        </div>
+        <button class="btn" onclick="backToHome()" data-i18n="back_home" style="margin-top:12px">بازگشت</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-content">
+      <h3 data-i18n="name_country">نام کشور</h3>
+      <p id="modal-country-name"></p>
+      <input type="text" id="custom-country-name" maxlength="18" />
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="confirmJoin()" data-i18n="confirm">تأیید</button>
+        <button class="btn" onclick="closeModal()" data-i18n="cancel">لغو</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="admin-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3 data-i18n="admin_login_title">ورود ادمین</h3>
+      <input type="password" id="admin-password" />
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="doAdminLogin()" data-i18n="login">ورود</button>
+        <button class="btn" onclick="closeAdminModal()" data-i18n="cancel">لغو</button>
+      </div>
+      <p id="admin-login-error" class="error"></p>
+    </div>
+  </div>
+
+  <script src="client.js"></script>
+</body>
+</html>

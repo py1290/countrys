@@ -1,0 +1,19 @@
+{
+  "name": "country-war",
+  "version": "1.0.0",
+  "description": "بازی استراتژیک آنلاین چندنفره - Country War",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["game", "strategy", "multiplayer", "persian"],
+  "license": "MIT"
+}
