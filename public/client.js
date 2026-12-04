@@ -315,7 +315,7 @@ function openActionPanel(html) {
 }
 function showBuild() {
   if (!privateState || !privateState.states || !privateState.states.length) {
-    alert('هنوز وارد کشور نشدی یا داده لود نشده. یک بار رفرش کن یا دوباره وارد شو.');
+    alert('ایالت‌های کشور لود نشده. صفحه را رفرش کن (یک‌بار کامل ببند و باز کن). اگر درست نشد به ادمین بگو سرور را ریست کند.');
     return;
   }
   const B = getBuildings();
@@ -337,7 +337,7 @@ function doBuild() {
 
 function showTrain() {
   if (!privateState || !privateState.states || !privateState.states.length) {
-    alert('هنوز وارد کشور نشدی یا داده لود نشده. یک بار رفرش کن یا دوباره وارد شو.');
+    alert('ایالت‌های کشور لود نشده. صفحه را رفرش کن (یک‌بار کامل ببند و باز کن). اگر درست نشد به ادمین بگو سرور را ریست کند.');
     return;
   }
   const U = getUnits();
