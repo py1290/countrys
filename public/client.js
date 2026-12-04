@@ -12,7 +12,9 @@ const i18n = {
   fa: {
     subtitle: "یک سرور • حداکثر ۵۰ بازیکن",
     your_name: "نام شما",
-    pick_hint: "یک کشور خالی انتخاب کن:",
+    password: "رمز عبور",
+    login_btn: "ورود به کشور خودم",
+    pick_hint: "یا یک کشور خالی انتخاب کن (ثبت‌نام):",
     my_states: "ایالت‌های من",
     actions: "اقدامات",
     build: "ساخت",
@@ -21,7 +23,7 @@ const i18n = {
     nuke: "بمب اتم",
     transfer: "انتقال پول",
     statement: "بیانیه",
-    end_turn: "پایان نوبت",
+    change_pass: "عوض کردن رمز",
     countries: "کشورها",
     events: "رویدادها",
     statements_title: "بیانیه‌ها",
@@ -32,21 +34,13 @@ const i18n = {
     declare_peace: "اعلام صلح",
     timed_war: "جنگ زمان‌دار (دقیقه)",
     start_timed: "شروع",
-    nuke_control: "بمب اتم",
-    nuke_hint: "کشور را انتخاب و بمب بده",
-    give_nuke: "دادن بمب اتم",
-    remove_nuke: "گرفتن بمب",
+    give_items: "دادن / گرفتن وسیله",
     un_statement: "بیانیه سازمان ملل",
-    statement_limit: "سقف بیانیه روزانه",
     public_msg: "پیام عمومی",
-    send_msg: "ارسال",
-    clear_msg: "پاک",
     back_home: "بازگشت",
-    name_country: "نام کشور",
+    name_country: "نام کشور + رمز",
     confirm: "تأیید",
     cancel: "لغو",
-    admin_login_title: "ورود ادمین",
-    login: "ورود",
     phase_peace: "🕊️ صلح",
     phase_war: "⚔️ جنگ",
     phase_timed: "⚔️ جنگ زمان‌دار",
@@ -62,7 +56,10 @@ const i18n = {
     count: "تعداد",
     target: "هدف",
     amount: "مبلغ",
-    neighbor: "همسایه",
+    target_type: "نوع حمله",
+    tgt_military: "نیروهای نظامی",
+    tgt_economy: "زیرساخت اقتصادی",
+    tgt_conquer: "فتح کامل (اگر خیلی قوی‌تر باشی)",
     tank_hint: "تانک و توپخانه فقط به همسایه",
     do_build: "ساخت",
     do_train: "آموزش",
@@ -71,14 +68,18 @@ const i18n = {
     do_transfer: "ارسال پول",
     do_statement: "ارسال بیانیه",
     left_today: "باقی‌مانده امروز",
+    next_income: "درآمد بعدی حدوداً",
+    hours: "ساعت دیگر",
     mine: "معدن", refinery: "پالایشگاه", factory: "کارخانه", power: "نیروگاه",
-    bank: "بانک", trade: "مرکز تجارت",
+    bank: "بانک", trade: "مرکز تجارت", defense: "پدافند",
     tank: "تانک", fighter: "جنگنده", missile: "موشک", artillery: "توپخانه",
   },
   en: {
     subtitle: "One server • Max 50 players",
     your_name: "Your Name",
-    pick_hint: "Pick an empty country:",
+    password: "Password",
+    login_btn: "Login to my country",
+    pick_hint: "Or pick an empty country (register):",
     my_states: "My States",
     actions: "Actions",
     build: "Build",
@@ -87,7 +88,7 @@ const i18n = {
     nuke: "Nuke",
     transfer: "Transfer",
     statement: "Statement",
-    end_turn: "End Turn",
+    change_pass: "Change Password",
     countries: "Countries",
     events: "Events",
     statements_title: "Statements",
@@ -98,21 +99,13 @@ const i18n = {
     declare_peace: "Peace",
     timed_war: "Timed War (min)",
     start_timed: "Start",
-    nuke_control: "Nuclear",
-    nuke_hint: "Select country and give nuke",
-    give_nuke: "Give Nuke",
-    remove_nuke: "Remove Nuke",
+    give_items: "Give / Take items",
     un_statement: "UN Statement",
-    statement_limit: "Daily statement limit",
     public_msg: "Public Message",
-    send_msg: "Send",
-    clear_msg: "Clear",
     back_home: "Back",
-    name_country: "Country Name",
+    name_country: "Country name + password",
     confirm: "Confirm",
     cancel: "Cancel",
-    admin_login_title: "Admin Login",
-    login: "Login",
     phase_peace: "🕊️ Peace",
     phase_war: "⚔️ War",
     phase_timed: "⚔️ Timed War",
@@ -128,7 +121,10 @@ const i18n = {
     count: "Count",
     target: "Target",
     amount: "Amount",
-    neighbor: "Neighbor",
+    target_type: "Attack type",
+    tgt_military: "Military units",
+    tgt_economy: "Economy / buildings",
+    tgt_conquer: "Full conquest (if much stronger)",
     tank_hint: "Tank & Artillery: neighbors only",
     do_build: "Build",
     do_train: "Train",
@@ -137,8 +133,10 @@ const i18n = {
     do_transfer: "Send Money",
     do_statement: "Post Statement",
     left_today: "Left today",
+    next_income: "Next income in ~",
+    hours: "hours",
     mine: "Mine", refinery: "Refinery", factory: "Factory", power: "Power",
-    bank: "Bank", trade: "Trade Center",
+    bank: "Bank", trade: "Trade Center", defense: "Defense",
     tank: "Tank", fighter: "Fighter", missile: "Missile", artillery: "Artillery",
   }
 };
@@ -158,7 +156,6 @@ function applyLang() {
     renderHomeMap();
     if (myCountryId != null) renderGame();
   }
-  if (isAdmin) updateAdminStatus();
 }
 
 function toggleLang() {
@@ -174,7 +171,8 @@ function getBuildings() {
     factory: { name: t('factory'), cost: 2200 },
     power: { name: t('power'), cost: 1100 },
     bank: { name: t('bank'), cost: 3000 },
-    trade: { name: t('trade'), cost: 2800 }
+    trade: { name: t('trade'), cost: 2800 },
+    defense: { name: t('defense'), cost: 2000 }
   };
 }
 function getUnits() {
@@ -189,10 +187,7 @@ function getUnits() {
 function connect() {
   const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${protocol}://${location.host}`);
-  ws.onopen = () => {
-    const saved = localStorage.getItem('cw_name');
-    if (saved) send('reconnect', { name: saved });
-  };
+  ws.onopen = () => console.log('connected');
   ws.onclose = () => setTimeout(connect, 2000);
   ws.onmessage = (e) => handleMessage(JSON.parse(e.data));
 }
@@ -209,10 +204,10 @@ function handleMessage(msg) {
     else alert(payload.message);
     return;
   }
+  if (type === 'info') { alert(payload.message); return; }
   if (type === 'global_update') {
     globalState = payload;
     updateGlobalBar();
-    if (isAdmin) updateAdminStatus();
     return;
   }
   if (type === 'admin_ok') {
@@ -238,7 +233,10 @@ function handleMessage(msg) {
     }
     if (myCountryId != null) renderGame();
     else renderHomeMap();
-    if (isAdmin) populateNukeSelect();
+    if (isAdmin) {
+      populateAdminCountrySelect();
+      renderAdminStatements();
+    }
   }
 }
 
@@ -280,10 +278,26 @@ function renderHomeMap() {
   }).join('');
 }
 
+function doLogin() {
+  const name = document.getElementById('player-name').value.trim();
+  const password = document.getElementById('player-password').value;
+  if (!name || !password) {
+    document.getElementById('home-error').textContent = currentLang === 'fa' ? 'نام و رمز را وارد کن' : 'Enter name and password';
+    return;
+  }
+  myName = name;
+  send('login', { name, password });
+}
+
 function pickCountry(id) {
   const name = document.getElementById('player-name').value.trim();
+  const password = document.getElementById('player-password').value;
   if (!name) {
     document.getElementById('home-error').textContent = currentLang === 'fa' ? 'اول اسمت رو بنویس' : 'Enter your name first';
+    return;
+  }
+  if (!password || password.length < 3) {
+    document.getElementById('home-error').textContent = currentLang === 'fa' ? 'رمز حداقل ۳ کاراکتر' : 'Password min 3 chars';
     return;
   }
   const c = publicState.countries[id];
@@ -292,14 +306,18 @@ function pickCountry(id) {
   selectedCountryId = id;
   document.getElementById('modal-country-name').textContent = c.originalName;
   document.getElementById('custom-country-name').value = '';
+  document.getElementById('register-password').value = password;
   document.getElementById('modal').classList.remove('hidden');
 }
 
 function confirmJoin() {
+  const customName = document.getElementById('custom-country-name').value.trim();
+  const password = document.getElementById('register-password').value || document.getElementById('player-password').value;
   send('join', {
     name: myName,
+    password,
     countryId: selectedCountryId,
-    customName: document.getElementById('custom-country-name').value.trim() || null
+    customName: customName || null
   });
   closeModal();
 }
@@ -319,7 +337,14 @@ function renderGame() {
   if (myC) document.getElementById('my-country-name').textContent = myC.name;
   document.getElementById('my-money').textContent = privateState.money;
   document.getElementById('my-income').textContent = privateState.income;
+  const bigIncome = document.getElementById('big-daily-income');
+  if (bigIncome) bigIncome.textContent = privateState.income;
+  if (bigIncome) bigIncome.textContent = privateState.income;
   document.getElementById('my-military').textContent = privateState.military;
+  document.getElementById('my-defense').textContent = privateState.defense || 0;
+
+  const hours = Math.ceil((privateState.nextIncomeIn || 0) / 3600000);
+  document.getElementById('income-timer').textContent = `${t('next_income')} ${hours} ${t('hours')}`;
 
   const nukeBadge = document.getElementById('nuke-badge');
   const btnNuke = document.getElementById('btn-nuke');
@@ -336,6 +361,7 @@ function renderGame() {
       <div class="info">#${idx+1}</div></div>`;
   }).join('');
 
+  // Fog of war: only basic info
   document.getElementById('all-countries').innerHTML = publicState.countries
     .filter(c => c.numStates > 0)
     .sort((a,b) => b.numStates - a.numStates)
@@ -343,15 +369,15 @@ function renderGame() {
       let cls = 'mini-country';
       if (c.id === myCountryId) cls += ' mine';
       else if (c.taken) cls += ' enemy';
-      return `<div class="${cls}"><span>${c.name}${c.hasNuke?' ☢️':''} ${c.ownerName?'('+c.ownerName+')':''}</span>
-        <span>${c.numStates} | ⚔${c.military}</span></div>`;
+      let extra = '';
+      if (isAdmin && c.military !== undefined) extra = ` | ⚔${c.military} | 💰${c.money}`;
+      return `<div class="${cls}"><span>${c.name} ${c.ownerName?'('+c.ownerName+')':''}</span>
+        <span>${c.numStates}${extra}</span></div>`;
     }).join('');
 
-  // لاگ
   document.getElementById('game-log').innerHTML = (publicState.log||[]).slice().reverse()
     .map(l => `<div>${l}</div>`).join('');
 
-  // بیانیه‌ها
   const stEl = document.getElementById('statements-list');
   if (stEl) {
     stEl.innerHTML = (publicState.statements||[]).slice().reverse().map(s => {
@@ -367,8 +393,13 @@ function renderGame() {
 function showBuild() {
   if (!privateState) return;
   const B = getBuildings();
+  const incomeMap = { mine:120, refinery:250, factory:180, power:90, bank:350, trade:300, defense:0 };
   const opts = privateState.states.map((s,i) => `<option value="${i}">${s.name}</option>`).join('');
-  const bopts = Object.entries(B).map(([k,v]) => `<option value="${k}">${v.name} (${v.cost})</option>`).join('');
+  const bopts = Object.entries(B).map(([k,v]) => {
+    const inc = incomeMap[k] || 0;
+    const incText = inc > 0 ? ` | +${inc}/روز` : '';
+    return `<option value="${k}">${v.name} (${v.cost}💰${incText})</option>`;
+  }).join('');
   document.getElementById('action-area').innerHTML = `<div class="action-form">
     <label>${t('state')}</label><select id="build-state">${opts}</select>
     <label>${t('building')}</label><select id="build-type">${bopts}</select>
@@ -400,18 +431,30 @@ function showAttack() {
   if (!privateState || !publicState) return;
   const U = getUnits();
   const neighbors = privateState.neighbors || [];
-  const targets = publicState.countries.filter(c => c.numStates > 0 && c.id !== myCountryId);
+  const targets = publicState.countries.filter(c => c.numStates > 0 && c.id !== myCountryId && c.taken);
   const topts = targets.map(c => `<option value="${c.id}">${c.name} (${c.numStates})${neighbors.includes(c.id)?' 🔗':''}</option>`).join('');
   const uopts = Object.entries(U).map(([k,v]) => `<option value="${k}">${v.name}</option>`).join('');
   document.getElementById('action-area').innerHTML = `<div class="action-form">
     <label>${t('target')}</label><select id="attack-target">${topts}</select>
     <label>${t('unit_type')}</label><select id="attack-unit">${uopts}</select>
     <label>${t('count')}</label><input type="number" id="attack-count" value="1" min="1" max="30"/>
+    <label>${t('target_type')}</label>
+    <select id="attack-target-type">
+      <option value="military">${t('tgt_military')}</option>
+      <option value="economy">${t('tgt_economy')}</option>
+      <option value="conquer">${t('tgt_conquer')}</option>
+    </select>
     <p class="hint">${t('tank_hint')}</p>
     <button class="btn btn-danger" onclick="doAttack()">${t('do_attack')}</button></div>`;
 }
 function doAttack() {
-  send('action', { action:'attack', targetId:+document.getElementById('attack-target').value, unitType:document.getElementById('attack-unit').value, count:+document.getElementById('attack-count').value||1 });
+  send('action', {
+    action: 'attack',
+    targetId: +document.getElementById('attack-target').value,
+    unitType: document.getElementById('attack-unit').value,
+    count: +document.getElementById('attack-count').value || 1,
+    targetType: document.getElementById('attack-target-type').value
+  });
   document.getElementById('action-area').innerHTML = '';
 }
 
@@ -432,7 +475,7 @@ function doNuke() {
 function showTransfer() {
   if (!privateState || !publicState) return;
   const targets = publicState.countries.filter(c => c.taken && c.id !== myCountryId);
-  if (!targets.length) return alert(currentLang==='fa'?'کشوری برای انتقال نیست':'No countries to transfer');
+  if (!targets.length) return alert('—');
   const topts = targets.map(c => `<option value="${c.id}">${c.name} (${c.ownerName})</option>`).join('');
   document.getElementById('action-area').innerHTML = `<div class="action-form">
     <label>${t('target')}</label><select id="transfer-target">${topts}</select>
@@ -459,7 +502,18 @@ function doStatement() {
   document.getElementById('action-area').innerHTML = '';
 }
 
-function endTurn() { send('action', { action: 'end_turn' }); }
+function showChangePass() {
+  document.getElementById('action-area').innerHTML = `<div class="action-form">
+    <label>${t('password')}</label>
+    <input type="password" id="new-pass" maxlength="30"/>
+    <button class="btn btn-primary" onclick="doChangePass()">${t('change_pass')}</button></div>`;
+}
+function doChangePass() {
+  const password = document.getElementById('new-pass').value;
+  if (password.length < 3) return alert('min 3');
+  send('action', { action: 'change_password', password });
+  document.getElementById('action-area').innerHTML = '';
+}
 
 // Admin
 function showAdminLogin() {
@@ -475,7 +529,8 @@ function showAdminPanel() {
   document.getElementById('screen-game').classList.add('hidden');
   document.getElementById('screen-admin').classList.remove('hidden');
   updateAdminStatus();
-  populateNukeSelect();
+  populateAdminCountrySelect();
+  renderAdminStatements();
 }
 
 function updateAdminStatus() {
@@ -484,21 +539,38 @@ function updateAdminStatus() {
   let phase = t('phase_peace');
   if (globalState.phase === 'war') phase = t('phase_war');
   if (globalState.phase === 'timed_war') phase = t('phase_timed');
-  el.innerHTML = `${phase} | ${t('statement_limit')}: ${globalState.dailyLimit || 8}`;
+  el.innerHTML = phase;
 }
 
-function populateNukeSelect() {
-  const sel = document.getElementById('nuke-country');
+function populateAdminCountrySelect() {
+  const sel = document.getElementById('admin-country');
   if (!sel || !publicState) return;
   sel.innerHTML = publicState.countries.map(c =>
-    `<option value="${c.id}">${c.name}${c.hasNuke?' ☢️':''} ${c.ownerName?'('+c.ownerName+')':''}</option>`
+    `<option value="${c.id}">${c.name} ${c.ownerName?'('+c.ownerName+')':''} ${c.hasNuke?'☢️':''}</option>`
   ).join('');
+}
+
+function renderAdminStatements() {
+  const el = document.getElementById('admin-statements');
+  if (!el || !publicState) return;
+  el.innerHTML = (publicState.statements || []).slice().reverse().map((s, i) =>
+    `<div class="statement ${s.fromType==='un'?'un':''}"><strong>${s.from}</strong>: ${s.text}</div>`
+  ).join('') || '—';
 }
 
 function adminSetPhase(phase) { send('admin_action', { action:'set_phase', phase }); }
 function adminStartTimedWar() { send('admin_action', { action:'start_timed_war', minutes:+document.getElementById('war-minutes').value||30 }); }
-function adminGiveNuke() { send('admin_action', { action:'give_nuke', countryId:+document.getElementById('nuke-country').value }); }
-function adminRemoveNuke() { send('admin_action', { action:'remove_nuke', countryId:+document.getElementById('nuke-country').value }); }
+function adminGiveNuke() { send('admin_action', { action:'give_nuke', countryId:+document.getElementById('admin-country').value }); }
+function adminRemoveNuke() { send('admin_action', { action:'remove_nuke', countryId:+document.getElementById('admin-country').value }); }
+function adminGiveMoney() {
+  send('admin_action', { action:'give_money', countryId:+document.getElementById('admin-country').value, amount:+document.getElementById('admin-money').value });
+}
+function adminGiveUnit() {
+  send('admin_action', { action:'give_unit', countryId:+document.getElementById('admin-country').value, unitType:document.getElementById('admin-unit').value, count:+document.getElementById('admin-unit-count').value||1 });
+}
+function adminGiveBuilding() {
+  send('admin_action', { action:'give_building', countryId:+document.getElementById('admin-country').value, buildingType:document.getElementById('admin-building').value, count:+document.getElementById('admin-building-count').value||1 });
+}
 function adminSendMessage() {
   const text = document.getElementById('admin-message').value.trim();
   if (text) send('admin_action', { action:'set_message', text });
@@ -509,9 +581,6 @@ function adminUNStatement() {
   const text = document.getElementById('un-statement-text').value.trim();
   if (text) send('admin_action', { action:'un_statement', text });
   document.getElementById('un-statement-text').value = '';
-}
-function adminSetLimit() {
-  send('admin_action', { action:'set_statement_limit', limit:+document.getElementById('statement-limit-input').value||8 });
 }
 
 function backToHome() {
