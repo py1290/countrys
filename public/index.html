@@ -100,6 +100,21 @@
             <button class="btn btn-danger" onclick="adminResetWorld()">🔄 ریست کامل سرور</button>
           </div>
         </div>
+        
+        <div class="admin-section">
+          <h3>سقف بیانیه روزانه</h3>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="number" id="admin-statement-limit" value="8" min="1" max="50" style="width:90px" />
+            <button class="btn btn-primary" onclick="adminSetStatementLimit()">ثبت سقف</button>
+          </div>
+        </div>
+        <div class="admin-section">
+          <h3>تغییر رمز ادمین</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input type="password" id="admin-new-password" maxlength="40" placeholder="رمز جدید" />
+            <button class="btn btn-danger" onclick="adminChangePassword()">عوض کردن رمز</button>
+          </div>
+        </div>
         <div class="admin-section">
           <h3>فاز جنگ</h3>
           <div class="btn-row">
