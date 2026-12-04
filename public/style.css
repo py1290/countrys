@@ -227,9 +227,23 @@ input:focus, select:focus { border-color: var(--primary); }
 
 #action-area {
   margin-top: 8px;
-  padding-top: 8px;
+  padding: 12px;
   border-top: 1px solid var(--border);
+  background: #f8fafc;
+  border-radius: 8px;
+  min-height: 0;
 }
+#action-area:empty {
+  display: none;
+  padding: 0;
+  border: none;
+}
+.action-form select, .action-form input, .action-form textarea {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.action-form .btn { margin-top: 6px; margin-left: 4px; }
+
 .action-form label {
   display: block;
   margin: 6px 0 3px;
