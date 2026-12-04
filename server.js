@@ -149,6 +149,10 @@ function loadWorld() {
         if (c.conqueredBy === undefined) c.conqueredBy = null;
         if (!c.resources) c.resources = { money: c.money || START_MONEY, oil: 50, metal: 50, food: 50 };
         else { c.money = c.resources.money; }
+        if (!Array.isArray(c.states)) c.states = [];
+        if (c.ownerName && c.states.length === 0 && !c.conquered) {
+          c.states = ["شمال", "جنوب", "شرق", "غرب", "مرکزی"].map(n => ({ name: n, buildings: {}, troops: {} }));
+        }
       }
       console.log('✅ World loaded');
       return data;
@@ -237,6 +241,25 @@ function getIncomeBreakdown(c) {
     }
   }
   return total;
+}
+
+
+function defaultStates() {
+  return ["شمال", "جنوب", "شرق", "غرب", "مرکزی"].map(n => ({ name: n, buildings: {}, troops: {} }));
+}
+function healCountry(c) {
+  if (!c) return;
+  if (!Array.isArray(c.states)) c.states = [];
+  // owned country must have states
+  if (c.ownerName && c.states.length === 0 && !c.conquered) {
+    c.states = defaultStates();
+    c.conquered = false;
+    c.conqueredBy = null;
+    if (!c.resources) c.resources = { money: START_MONEY, oil: 80, metal: 80, food: 80 };
+    c.money = (c.resources && c.resources.money) || c.money || START_MONEY;
+    markDirty();
+  }
+  ensureRes(c);
 }
 
 function getCountryIncome(c) {
@@ -476,7 +499,12 @@ wss.on('connection', (ws) => {
       const sess = sessions.get(token);
       if (sess) {
         const c = world.countries[sess.countryId];
-        if (c && c.ownerName === sess.playerName && c.states.length > 0) {
+        if (c && c.ownerName === sess.playerName) {
+          healCountry(c);
+          if (c.states.length === 0) {
+            sendTo(ws, { type: 'session_invalid' });
+            return;
+          }
           ws.countryId = sess.countryId;
           ws.playerName = sess.playerName;
           ws.sessionToken = token;
@@ -737,6 +765,7 @@ wss.on('connection', (ws) => {
       if (!country.passwordHash || country.passwordHash !== hashPass(password)) {
         return sendTo(ws, { type: 'error', payload: { message: 'رمز اشتباه است' } });
       }
+      healCountry(country);
       const token = issueSession(ws, country.id, name);
       processIncomes();
       sendTo(ws, {
