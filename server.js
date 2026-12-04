@@ -11,7 +11,19 @@ const wss = new WebSocketServer({ server });
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-const ADMIN_PASSWORD = "adminmkoskesh26";
+let ADMIN_PASSWORD = "adminmkoskesh26";
+const ADMIN_FILE = path.join(__dirname, 'admin.json');
+try {
+  if (fs.existsSync(ADMIN_FILE)) {
+    const ad = JSON.parse(fs.readFileSync(ADMIN_FILE, 'utf8'));
+    if (ad && ad.password) ADMIN_PASSWORD = String(ad.password);
+  }
+} catch (e) {}
+function saveAdminPassword(pw) {
+  ADMIN_PASSWORD = String(pw);
+  try { fs.writeFileSync(ADMIN_FILE, JSON.stringify({ password: ADMIN_PASSWORD })); } catch (e) {}
+}
+
 const MAX_PLAYERS = 50;
 const SAVE_FILE = path.join(__dirname, 'world.json');
 const SAVE_TEMP = path.join(__dirname, 'world.tmp.json');
@@ -127,6 +139,7 @@ function loadWorld() {
       if (!data.alliances) data.alliances = [];
       if (!data.allianceRequests) data.allianceRequests = [];
       if (!data.tradeOffers) data.tradeOffers = [];
+      if (data.dailyStatementLimit) dailyStatementLimit = data.dailyStatementLimit;
       for (const c of data.countries) {
         if (c.statementsToday === undefined) c.statementsToday = 0;
         if (!c.lastStatementDay) c.lastStatementDay = "";
@@ -147,6 +160,7 @@ function loadWorld() {
 function saveWorld() {
   if (!dirty) return;
   try {
+    world.dailyStatementLimit = dailyStatementLimit;
     if (world.log.length > MAX_LOG) world.log = world.log.slice(-MAX_LOG);
     if (world.statements.length > 100) world.statements = world.statements.slice(-100);
     fs.writeFileSync(SAVE_TEMP, JSON.stringify(world));
@@ -655,6 +669,17 @@ wss.on('connection', (ws) => {
       }
       if (action === 'set_statement_limit') {
         dailyStatementLimit = Math.max(1, Math.min(50, parseInt(payload.limit) || 8));
+        addLog(`ادمین سقف بیانیه روزانه را ${dailyStatementLimit} کرد`);
+      }
+      if (action === 'change_admin_password') {
+        const np = (payload.password || '').trim();
+        if (np.length < 4) {
+          sendTo(ws, { type: 'error', payload: { message: 'رمز ادمین حداقل ۴ کاراکتر' } });
+          return;
+        }
+        saveAdminPassword(np);
+        sendTo(ws, { type: 'info', payload: { message: 'رمز ادمین عوض شد' } });
+        addLog('رمز ادمین تغییر کرد');
       }
 
       markDirty();
