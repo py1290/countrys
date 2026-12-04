@@ -16,41 +16,38 @@
       <button class="lang-btn" onclick="toggleLang()" id="lang-toggle">EN</button>
     </div>
 
-    <!-- Home -->
     <div id="screen-home" class="screen">
       <div class="card home-card">
         <div class="home-header">
           <h1>⚔ Country War</h1>
           <button class="gear-btn" onclick="showAdminLogin()" title="Admin">⚙</button>
         </div>
-        <p class="subtitle" data-i18n="subtitle">یک سرور • حداکثر ۵۰ بازیکن</p>
-
+        <p class="subtitle">یک سرور • حداکثر ۵۰ بازیکن</p>
         <div class="form-group">
-          <label data-i18n="your_name">نام شما</label>
+          <label>نام شما</label>
           <input type="text" id="player-name" maxlength="20" />
         </div>
         <div class="form-group">
-          <label data-i18n="password">رمز عبور</label>
+          <label>رمز عبور</label>
           <input type="password" id="player-password" maxlength="30" />
         </div>
-
         <div class="btn-row">
-          <button class="btn btn-primary" onclick="doLogin()" data-i18n="login_btn">ورود به کشور خودم</button>
+          <button class="btn btn-primary" onclick="doLogin()">ورود به کشور خودم</button>
         </div>
-
-        <p class="hint" style="margin-top:18px" data-i18n="pick_hint">یا یک کشور خالی انتخاب کن (ثبت‌نام):</p>
+        <p class="hint" style="margin-top:18px">یا یک کشور خالی انتخاب کن:</p>
         <div id="home-map" class="countries-grid"></div>
         <p id="home-error" class="error"></p>
       </div>
     </div>
 
-    <!-- Game -->
     <div id="screen-game" class="screen hidden">
       <div class="top-bar">
         <div><span id="my-country-name" class="country-title"></span></div>
         <div class="stats">
           💰 <span id="my-money">0</span> &nbsp;
-          📈 <span id="my-income">0</span> &nbsp;
+          🛢 <span id="my-oil">0</span> &nbsp;
+          ⚙️ <span id="my-metal">0</span> &nbsp;
+          🌾 <span id="my-food">0</span> &nbsp;
           ⚔ <span id="my-military">0</span> &nbsp;
           🛡 <span id="my-defense">0</span>
           <span id="nuke-badge" class="hidden">☢️</span>
@@ -58,91 +55,112 @@
       </div>
       <div class="daily-income-box">
         <div class="daily-label">درآمد روزانه (فردا واریز می‌شود)</div>
-        <div class="daily-value">💰 <span id="big-daily-income">0</span></div>
+        <div class="daily-value" id="big-daily-income">💰 0</div>
+        <div class="daily-breakdown" id="income-breakdown" style="font-size:0.95rem;margin-top:6px;color:#047857"></div>
       </div>
       <div class="hint" id="income-timer" style="margin-bottom:8px"></div>
-
       <div class="game-layout">
         <div class="main-panel">
           <div class="card">
-            <h3 data-i18n="my_states">ایالت‌های من</h3>
+            <h3>ایالت‌های من</h3>
             <div id="my-states" class="states-list"></div>
           </div>
           <div class="card">
-            <h3 data-i18n="actions">اقدامات</h3>
+            <h3>اقدامات</h3>
             <div class="actions">
-              <button class="btn btn-build" onclick="showBuild()" data-i18n="build">ساخت</button>
-              <button class="btn btn-train" onclick="showTrain()" data-i18n="train">آموزش نیرو</button>
-              <button class="btn btn-attack" id="btn-attack" onclick="showAttack()" data-i18n="attack">حمله</button>
-              <button class="btn btn-nuke hidden" id="btn-nuke" onclick="showNuke()" data-i18n="nuke">بمب اتم</button>
-              <button class="btn" onclick="showTransfer()" data-i18n="transfer">انتقال پول</button>
-              <button class="btn" onclick="showStatement()" data-i18n="statement">بیانیه</button>
-              <button class="btn" onclick="showChangePass()" data-i18n="change_pass">عوض کردن رمز</button>
+              <button class="btn btn-build" onclick="showBuild()">ساخت</button>
+              <button class="btn btn-train" onclick="showTrain()">آموزش نیرو</button>
+              <button class="btn btn-attack" id="btn-attack" onclick="showAttack()">حمله</button>
+              <button class="btn btn-nuke hidden" id="btn-nuke" onclick="showNuke()">بمب اتم</button>
+              <button class="btn" onclick="showTransfer()">انتقال</button>
+              <button class="btn" onclick="showTrade()">تجارت</button>
+              <button class="btn" onclick="showDiplomacy()">دیپلماسی</button>
+              <button class="btn" onclick="showStatement()">بیانیه</button>
+              <button class="btn" onclick="showChangePass()">عوض کردن رمز</button>
             </div>
             <div id="action-area"></div>
             <p id="war-status" class="hint"></p>
           </div>
         </div>
         <div class="side-panel">
-          <div class="card">
-            <h3 data-i18n="countries">کشورها</h3>
-            <div id="all-countries" class="countries-mini"></div>
-          </div>
-          <div class="card">
-            <h3 data-i18n="statements_title">بیانیه‌ها</h3>
-            <div id="statements-list" class="log"></div>
-          </div>
-          <div class="card">
-            <h3 data-i18n="events">رویدادها</h3>
-            <div id="game-log" class="log"></div>
-          </div>
+          <div class="card"><h3>کشورها</h3><div id="all-countries" class="countries-mini"></div></div>
+          <div class="card"><h3>بیانیه‌ها</h3><div id="statements-list" class="log"></div></div>
+          <div class="card"><h3>رویدادها</h3><div id="game-log" class="log"></div></div>
         </div>
       </div>
     </div>
 
-    <!-- Admin -->
     <div id="screen-admin" class="screen hidden">
       <div class="card admin-card">
-        <h2 data-i18n="admin_panel">⚙ پنل ادمین</h2>
+        <h2>⚙ پنل ادمین</h2>
         <div class="admin-section">
-          <h3 data-i18n="current_status">وضعیت</h3>
+          <h3>وضعیت</h3>
           <div id="admin-status"></div>
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn btn-danger" onclick="adminResetWorld()">🔄 ریست کامل سرور</button>
+          </div>
         </div>
         <div class="admin-section">
-          <h3 data-i18n="war_control">فاز جنگ</h3>
+          <h3>فاز جنگ</h3>
           <div class="btn-row">
-            <button class="btn btn-success" onclick="adminSetPhase('war')" data-i18n="start_war">شروع جنگ</button>
-            <button class="btn btn-danger" onclick="adminSetPhase('peace')" data-i18n="declare_peace">اعلام صلح</button>
+            <button class="btn btn-success" onclick="adminSetPhase('war')">شروع جنگ</button>
+            <button class="btn btn-danger" onclick="adminSetPhase('peace')">اعلام صلح</button>
           </div>
           <div class="form-group" style="margin-top:10px">
-            <label data-i18n="timed_war">جنگ زمان‌دار (دقیقه)</label>
+            <label>جنگ زمان‌دار (دقیقه)</label>
             <div style="display:flex;gap:8px">
               <input type="number" id="war-minutes" value="30" min="1" max="180" style="width:90px" />
-              <button class="btn btn-primary" onclick="adminStartTimedWar()" data-i18n="start_timed">شروع</button>
+              <button class="btn btn-primary" onclick="adminStartTimedWar()">شروع</button>
             </div>
           </div>
         </div>
         <div class="admin-section">
-          <h3 data-i18n="give_items">دادن / گرفتن وسیله</h3>
+          <h3>تغییر نام</h3>
           <select id="admin-country"></select>
           <div class="form-group" style="margin-top:8px">
-            <label>پول (+ یا -)</label>
+            <label>نام جدید کشور</label>
             <div style="display:flex;gap:8px">
-              <input type="number" id="admin-money" value="1000" style="width:100px" />
-              <button class="btn btn-primary" onclick="adminGiveMoney()">اعمال</button>
+              <input type="text" id="admin-rename-country" maxlength="18" />
+              <button class="btn btn-primary" onclick="adminRenameCountry()">تغییر</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>نام جدید بازیکن</label>
+            <div style="display:flex;gap:8px">
+              <input type="text" id="admin-rename-owner" maxlength="20" />
+              <button class="btn btn-primary" onclick="adminRenameOwner()">تغییر</button>
+            </div>
+          </div>
+        </div>
+        <div class="admin-section">
+          <h3>🎁 دادن</h3>
+          <div class="form-group">
+            <label>پول</label>
+            <div style="display:flex;gap:8px">
+              <input type="number" id="admin-give-money" value="1000" min="1" style="width:100px" />
+              <button class="btn btn-success" onclick="adminGiveMoney()">بده</button>
             </div>
           </div>
           <div class="form-group">
             <label>نیرو</label>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <select id="admin-unit">
+                <option value="soldier">سرباز</option>
+                <option value="special">نیروی ویژه</option>
                 <option value="tank">تانک</option>
+                <option value="heavy_tank">تانک سنگین</option>
                 <option value="fighter">جنگنده</option>
+                <option value="bomber">بمب‌افکن</option>
+                <option value="helicopter">هلیکوپتر</option>
                 <option value="missile">موشک</option>
+                <option value="cruise">موشک کروز</option>
                 <option value="artillery">توپخانه</option>
+                <option value="rocket_art">راکت‌انداز</option>
+                <option value="navy">ناو</option>
+                <option value="drone">پهپاد</option>
               </select>
               <input type="number" id="admin-unit-count" value="5" min="1" style="width:70px" />
-              <button class="btn btn-primary" onclick="adminGiveUnit()">بده</button>
+              <button class="btn btn-success" onclick="adminGiveUnit()">بده</button>
             </div>
           </div>
           <div class="form-group">
@@ -150,52 +168,123 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <select id="admin-building">
                 <option value="mine">معدن</option>
+                <option value="deep_mine">معدن عمیق</option>
                 <option value="refinery">پالایشگاه</option>
+                <option value="oilrig">دکل نفتی</option>
                 <option value="factory">کارخانه</option>
+                <option value="heavy_ind">صنایع سنگین</option>
+                <option value="farm">مزرعه</option>
+                <option value="agrihub">قطب کشاورزی</option>
                 <option value="bank">بانک</option>
+                <option value="stock">بورس</option>
                 <option value="trade">مرکز تجارت</option>
-                <option value="defense">پدافند</option>
+                <option value="port">بندر تجاری</option>
+                <option value="tech">مرکز فناوری</option>
+                <option value="defense">پدافند سبک</option>
+                <option value="bunker">پناهگاه</option>
+                <option value="aa">پدافند هوایی</option>
+                <option value="wall">دیوار دفاعی</option>
+                <option value="fortress">دژ نظامی</option>
+                <option value="radar">رادار</option>
               </select>
               <input type="number" id="admin-building-count" value="1" min="1" style="width:70px" />
-              <button class="btn btn-primary" onclick="adminGiveBuilding()">بده</button>
+              <button class="btn btn-success" onclick="adminGiveBuilding()">بده</button>
             </div>
           </div>
-          <div class="btn-row">
-            <button class="btn btn-danger" onclick="adminGiveNuke()">بمب اتم بده</button>
-            <button class="btn" onclick="adminRemoveNuke()">بمب اتم بگیر</button>
-          </div>
+          <button class="btn btn-danger" onclick="adminGiveNuke()">بمب اتم بده</button>
         </div>
         <div class="admin-section">
-          <h3 data-i18n="un_statement">بیانیه سازمان ملل</h3>
+          <h3>🔻 گرفتن</h3>
+          <div class="form-group">
+            <label>پول</label>
+            <div style="display:flex;gap:8px">
+              <input type="number" id="admin-take-money" value="1000" min="1" style="width:100px" />
+              <button class="btn btn-danger" onclick="adminTakeMoney()">بگیر</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>نیرو</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <select id="admin-take-unit">
+                <option value="soldier">سرباز</option>
+                <option value="special">نیروی ویژه</option>
+                <option value="tank">تانک</option>
+                <option value="heavy_tank">تانک سنگین</option>
+                <option value="fighter">جنگنده</option>
+                <option value="bomber">بمب‌افکن</option>
+                <option value="helicopter">هلیکوپتر</option>
+                <option value="missile">موشک</option>
+                <option value="cruise">موشک کروز</option>
+                <option value="artillery">توپخانه</option>
+                <option value="rocket_art">راکت‌انداز</option>
+                <option value="navy">ناو</option>
+                <option value="drone">پهپاد</option>
+              </select>
+              <input type="number" id="admin-take-unit-count" value="5" min="1" style="width:70px" />
+              <button class="btn btn-danger" onclick="adminTakeUnit()">بگیر</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>ساختمان</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <select id="admin-take-building">
+                <option value="mine">معدن</option>
+                <option value="deep_mine">معدن عمیق</option>
+                <option value="refinery">پالایشگاه</option>
+                <option value="oilrig">دکل نفتی</option>
+                <option value="factory">کارخانه</option>
+                <option value="heavy_ind">صنایع سنگین</option>
+                <option value="farm">مزرعه</option>
+                <option value="agrihub">قطب کشاورزی</option>
+                <option value="bank">بانک</option>
+                <option value="stock">بورس</option>
+                <option value="trade">مرکز تجارت</option>
+                <option value="port">بندر تجاری</option>
+                <option value="tech">مرکز فناوری</option>
+                <option value="defense">پدافند سبک</option>
+                <option value="bunker">پناهگاه</option>
+                <option value="aa">پدافند هوایی</option>
+                <option value="wall">دیوار دفاعی</option>
+                <option value="fortress">دژ نظامی</option>
+                <option value="radar">رادار</option>
+              </select>
+              <input type="number" id="admin-take-building-count" value="1" min="1" style="width:70px" />
+              <button class="btn btn-danger" onclick="adminTakeBuilding()">بگیر</button>
+            </div>
+          </div>
+          <button class="btn" onclick="adminRemoveNuke()">بمب اتم بگیر</button>
+        </div>
+        <div class="admin-section">
+          <h3>بیانیه سازمان ملل</h3>
           <textarea id="un-statement-text" rows="2" maxlength="300" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e2e8f0"></textarea>
           <button class="btn btn-primary" onclick="adminUNStatement()" style="margin-top:8px">ارسال</button>
         </div>
         <div class="admin-section">
-          <h3>بیانیه‌های کشورها (ادمین)</h3>
+          <h3>بیانیه‌ها</h3>
           <div id="admin-statements" class="log" style="max-height:200px"></div>
         </div>
         <div class="admin-section">
-          <h3 data-i18n="public_msg">پیام عمومی</h3>
+          <h3>پیام عمومی</h3>
           <input type="text" id="admin-message" maxlength="200" />
           <div class="btn-row" style="margin-top:8px">
             <button class="btn btn-primary" onclick="adminSendMessage()">ارسال</button>
             <button class="btn" onclick="adminClearMessage()">پاک</button>
           </div>
         </div>
-        <button class="btn" onclick="backToHome()" style="margin-top:12px" data-i18n="back_home">بازگشت</button>
+        <button class="btn" onclick="backToHome()" style="margin-top:12px">بازگشت</button>
       </div>
     </div>
   </div>
 
   <div id="modal" class="modal hidden">
     <div class="modal-content">
-      <h3 data-i18n="name_country">نام کشور + رمز</h3>
+      <h3>نام کشور + رمز</h3>
       <p id="modal-country-name"></p>
       <input type="text" id="custom-country-name" maxlength="18" placeholder="نام دلخواه (اختیاری)" />
       <input type="password" id="register-password" maxlength="30" placeholder="رمز عبور کشور" style="margin-top:8px" />
       <div class="btn-row">
-        <button class="btn btn-primary" onclick="confirmJoin()" data-i18n="confirm">تأیید</button>
-        <button class="btn" onclick="closeModal()" data-i18n="cancel">لغو</button>
+        <button class="btn btn-primary" onclick="confirmJoin()">تأیید</button>
+        <button class="btn" onclick="closeModal()">لغو</button>
       </div>
     </div>
   </div>
