@@ -272,7 +272,8 @@ function renderGame() {
   else { nukeBadge.classList.add('hidden'); btnNuke.classList.add('hidden'); }
 
   const B = getBuildings(), U = getUnits();
-  document.getElementById('my-states').innerHTML = privateState.states.map((st, idx) => {
+  const statesArr = privateState.states || [];
+  document.getElementById('my-states').innerHTML = statesArr.map((st, idx) => {
     const blds = Object.entries(st.buildings || {}).map(([k,v]) => `${B[k]?.name||k}×${v}`).join('، ') || '—';
     const trps = Object.entries(st.troops || {}).map(([k,v]) => `${U[k]?.name||k}×${v}`).join('، ') || '—';
     return `<div class="state-item"><div><span class="name">${st.name}</span>
@@ -306,18 +307,28 @@ function renderGame() {
   document.getElementById('online-count').textContent = `${publicState.playerCount||0} ${t('online')}`;
 }
 
+function openActionPanel(html) {
+  const area = document.getElementById('action-area');
+  if (!area) return;
+  area.innerHTML = html;
+  area.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
 function showBuild() {
-  if (!privateState) return;
+  if (!privateState || !privateState.states || !privateState.states.length) {
+    alert('هنوز وارد کشور نشدی یا داده لود نشده. یک بار رفرش کن یا دوباره وارد شو.');
+    return;
+  }
   const B = getBuildings();
   const opts = privateState.states.map((s,i) => `<option value="${i}">${s.name}</option>`).join('');
   const bopts = Object.entries(B).map(([k,v]) => {
     const def = v.def ? ` | 🛡${v.def}` : '';
     return `<option value="${k}">${v.name} (${fmtCost(v.cost)}${fmtProd(v.produce)}${def})</option>`;
   }).join('');
-  document.getElementById('action-area').innerHTML = `<div class="action-form">
+  openActionPanel(`<div class="action-form">
     <label>ایالت</label><select id="build-state">${opts}</select>
     <label>ساختمان</label><select id="build-type">${bopts}</select>
-    <button class="btn btn-primary" onclick="doBuild()">ساخت</button></div>`;
+    <button class="btn btn-primary" onclick="doBuild()">ساخت</button>
+    <button class="btn" onclick="document.getElementById('action-area').innerHTML=''">بستن</button></div>`);
 }
 function doBuild() {
   send('action', { action:'build', stateIndex:+document.getElementById('build-state').value, buildingType:document.getElementById('build-type').value });
@@ -325,15 +336,19 @@ function doBuild() {
 }
 
 function showTrain() {
-  if (!privateState) return;
+  if (!privateState || !privateState.states || !privateState.states.length) {
+    alert('هنوز وارد کشور نشدی یا داده لود نشده. یک بار رفرش کن یا دوباره وارد شو.');
+    return;
+  }
   const U = getUnits();
   const opts = privateState.states.map((s,i) => `<option value="${i}">${s.name}</option>`).join('');
   const uopts = Object.entries(U).map(([k,v]) => `<option value="${k}">${v.name} (${fmtCost(v.cost)})</option>`).join('');
-  document.getElementById('action-area').innerHTML = `<div class="action-form">
+  openActionPanel(`<div class="action-form">
     <label>ایالت</label><select id="train-state">${opts}</select>
     <label>نیرو</label><select id="train-type">${uopts}</select>
     <label>تعداد</label><input type="number" id="train-count" value="1" min="1" max="30"/>
-    <button class="btn btn-primary" onclick="doTrain()">آموزش</button></div>`;
+    <button class="btn btn-primary" onclick="doTrain()">آموزش</button>
+    <button class="btn" onclick="document.getElementById('action-area').innerHTML=''">بستن</button></div>`);
 }
 function doTrain() {
   send('action', { action:'train', stateIndex:+document.getElementById('train-state').value, unitType:document.getElementById('train-type').value, count:+document.getElementById('train-count').value||1 });
@@ -342,7 +357,7 @@ function doTrain() {
 
 function showAttack() {
   if (!globalState.warAllowed) return alert(t('war_forbidden'));
-  if (!privateState || !publicState) return;
+  if (!privateState || !publicState) { alert('داده بازی لود نشده'); return; }
   const U = getUnits();
   const neighbors = privateState.neighbors || [];
   const targets = publicState.countries.filter(c => c.numStates > 0 && c.id !== myCountryId && c.taken);
@@ -414,11 +429,16 @@ function doTransfer() {
 }
 
 function showStatement() {
-  const left = privateState?.statementsLeft ?? 0;
-  document.getElementById('action-area').innerHTML = `<div class="action-form">
+  if (!privateState) {
+    alert('هنوز وارد کشور نشدی.');
+    return;
+  }
+  const left = privateState.statementsLeft ?? 0;
+  openActionPanel(`<div class="action-form">
     <label>بیانیه (باقی‌مانده امروز: ${left})</label>
     <textarea id="statement-text" rows="3" maxlength="300" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e2e8f0"></textarea>
-    <button class="btn btn-primary" onclick="doStatement()" ${left<=0?'disabled':''}>ارسال</button></div>`;
+    <button class="btn btn-primary" onclick="doStatement()" ${left<=0?'disabled':''}>ارسال</button>
+    <button class="btn" onclick="document.getElementById('action-area').innerHTML=''">بستن</button></div>`);
 }
 function doStatement() {
   const text = document.getElementById('statement-text').value.trim();
@@ -653,6 +673,18 @@ function renderAdminStatements() {
   ).join('') || '—';
 }
 
+
+function adminSetStatementLimit() {
+  const limit = +document.getElementById('admin-statement-limit').value || 8;
+  send('admin_action', { action: 'set_statement_limit', limit });
+}
+function adminChangePassword() {
+  const password = (document.getElementById('admin-new-password').value || '').trim();
+  if (password.length < 4) return alert('حداقل ۴ کاراکتر');
+  if (!confirm('رمز ادمین عوض شود؟')) return;
+  send('admin_action', { action: 'change_admin_password', password });
+  document.getElementById('admin-new-password').value = '';
+}
 function adminResetWorld() {
   if (!confirm('همه چیز پاک می‌شود. مطمئنی؟')) return;
   send('admin_action', { action: 'reset_world' });
