@@ -3,6 +3,7 @@ const http = require('http');
 const { WebSocketServer } = require('ws');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const app = express();
 const server = http.createServer(app);
@@ -11,12 +12,13 @@ const wss = new WebSocketServer({ server });
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ==================== CONFIG ====================
-const ADMIN_PASSWORD = "grokadmin2026";
+const ADMIN_PASSWORD = "adminmkoskesh26";
 const MAX_PLAYERS = 50;
 const SAVE_FILE = path.join(__dirname, 'world.json');
 const SAVE_TEMP = path.join(__dirname, 'world.tmp.json');
 const MAX_LOG = 200;
 const DEFAULT_DAILY_STATEMENTS = 8;
+const INCOME_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 // ==================== DATA ====================
 const COUNTRY_NAMES = [
@@ -38,16 +40,17 @@ const BUILDINGS = {
   refinery:  { name: "پالایشگاه",  cost: 1500, income: 250 },
   factory:   { name: "کارخانه",    cost: 2200, income: 180 },
   power:     { name: "نیروگاه",    cost: 1100, income: 90  },
-  bank:      { name: "بانک",       cost: 3000, income: 350 },  // جدید
-  trade:     { name: "مرکز تجارت", cost: 2800, income: 300 }   // جدید
+  bank:      { name: "بانک",       cost: 3000, income: 350 },
+  trade:     { name: "مرکز تجارت", cost: 2800, income: 300 },
+  defense:   { name: "پدافند",     cost: 2000, income: 0, defense: 80 } // پدافند
 };
 
 const UNITS = {
-  tank:     { name: "تانک",      cost: 600,  attack: 40, defense: 50 },
-  fighter:  { name: "جنگنده",    cost: 900,  attack: 55, defense: 30 },
-  missile:  { name: "موشک",      cost: 1400, attack: 90, defense: 10 },
-  artillery:{ name: "توپخانه",   cost: 1100, attack: 70, defense: 25 }, // جدید
-  nuke:     { name: "بمب اتم",   cost: 0,    attack: 500, defense: 0 }
+  tank:      { name: "تانک",      cost: 600,  attack: 40, defense: 50 },
+  fighter:   { name: "جنگنده",    cost: 900,  attack: 55, defense: 30 },
+  missile:   { name: "موشک",      cost: 1400, attack: 90, defense: 10 },
+  artillery: { name: "توپخانه",   cost: 1100, attack: 70, defense: 25 },
+  nuke:      { name: "بمب اتم",   cost: 0,    attack: 500, defense: 0 }
 };
 
 // ==================== WORLD ====================
@@ -63,6 +66,10 @@ function todayKey() {
   return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
 }
 
+function hashPass(pass) {
+  return crypto.createHash('sha256').update(String(pass) + 'cw_salt_26').digest('hex');
+}
+
 function createEmptyWorld() {
   const stateNames = ["شمال", "جنوب", "شرق", "غرب", "مرکزی"];
   const countries = [];
@@ -72,18 +79,20 @@ function createEmptyWorld() {
       originalName: COUNTRY_NAMES[i],
       name: COUNTRY_NAMES[i],
       ownerName: null,
+      passwordHash: null,
       money: 5000,
       states: stateNames.map(n => ({ name: n, buildings: {}, troops: {} })),
       hasNuke: false,
       statementsToday: 0,
-      lastStatementDay: ""
+      lastStatementDay: "",
+      lastIncomeAt: Date.now()
     });
   }
   return {
     countries,
     log: ["🌍 جهان ساخته شد"],
-    statements: [],       // { from, fromType: 'country'|'un', text, time }
-    turn: 1
+    statements: [],
+    lastGlobalIncome: Date.now()
   };
 }
 
@@ -91,11 +100,13 @@ function loadWorld() {
   try {
     if (fs.existsSync(SAVE_FILE)) {
       const data = JSON.parse(fs.readFileSync(SAVE_FILE, 'utf8'));
-      // migrate old saves
       if (!data.statements) data.statements = [];
+      if (!data.lastGlobalIncome) data.lastGlobalIncome = Date.now();
       for (const c of data.countries) {
         if (c.statementsToday === undefined) c.statementsToday = 0;
         if (!c.lastStatementDay) c.lastStatementDay = "";
+        if (!c.lastIncomeAt) c.lastIncomeAt = Date.now();
+        if (c.passwordHash === undefined) c.passwordHash = null;
       }
       console.log('✅ World loaded');
       return data;
@@ -109,15 +120,8 @@ function loadWorld() {
 function saveWorld() {
   if (!dirty) return;
   try {
-    // محدود کردن لاگ
-    if (world.log.length > MAX_LOG) {
-      world.log = world.log.slice(-MAX_LOG);
-    }
-    // محدود کردن بیانیه‌ها (آخرین ۱۰۰ تا)
-    if (world.statements.length > 100) {
-      world.statements = world.statements.slice(-100);
-    }
-    // ذخیره امن: اول فایل موقت، بعد rename
+    if (world.log.length > MAX_LOG) world.log = world.log.slice(-MAX_LOG);
+    if (world.statements.length > 100) world.statements = world.statements.slice(-100);
     fs.writeFileSync(SAVE_TEMP, JSON.stringify(world));
     fs.renameSync(SAVE_TEMP, SAVE_FILE);
     dirty = false;
@@ -126,12 +130,45 @@ function saveWorld() {
   }
 }
 
-function markDirty() {
-  dirty = true;
-}
+function markDirty() { dirty = true; }
 
 world = loadWorld();
-setInterval(saveWorld, 20000); // هر ۲۰ ثانیه اگر تغییر کرده باشد
+setInterval(saveWorld, 20000);
+
+// ==================== INCOME (Daily automatic) ====================
+function getCountryIncome(c) {
+  let total = 0;
+  for (const s of c.states) {
+    total += 50;
+    for (const [t, n] of Object.entries(s.buildings || {})) {
+      if (BUILDINGS[t]) total += BUILDINGS[t].income * n;
+    }
+  }
+  return total;
+}
+
+function processIncomes() {
+  const now = Date.now();
+  let any = false;
+  for (const c of world.countries) {
+    if (!c.ownerName) continue;
+    if (now - (c.lastIncomeAt || 0) >= INCOME_INTERVAL_MS) {
+      const income = getCountryIncome(c);
+      c.money += income;
+      c.lastIncomeAt = now;
+      addLog(`💰 درآمد روزانه ${c.name}: +${income}`);
+      any = true;
+    }
+  }
+  if (any) {
+    markDirty();
+    broadcastState();
+    saveWorld();
+  }
+}
+
+// Check every 5 minutes
+setInterval(processIncomes, 5 * 60 * 1000);
 
 // ==================== HELPERS ====================
 function isWarAllowed() {
@@ -158,26 +195,30 @@ function getGlobalState() {
   };
 }
 
-function getCountryIncome(c) {
-  let total = 0;
-  for (const s of c.states) {
-    total += 50;
-    for (const [t, n] of Object.entries(s.buildings || {})) {
-      if (BUILDINGS[t]) total += BUILDINGS[t].income * n;
-    }
-  }
-  return total;
-}
-
 function getMilitaryPower(c) {
   let power = 0;
   for (const s of c.states) {
     for (const [t, n] of Object.entries(s.troops || {})) {
       if (UNITS[t]) power += Math.floor((UNITS[t].attack + UNITS[t].defense) / 2) * n;
     }
+    // پدافند ساختمان
+    const defBuildings = (s.buildings && s.buildings.defense) || 0;
+    if (defBuildings > 0) power += defBuildings * 80;
   }
   if (c.hasNuke) power += 200;
   return power;
+}
+
+function getDefensePower(c) {
+  let def = 30; // base
+  for (const s of c.states) {
+    for (const [t, n] of Object.entries(s.troops || {})) {
+      if (UNITS[t]) def += UNITS[t].defense * n;
+    }
+    const defBuildings = (s.buildings && s.buildings.defense) || 0;
+    def += defBuildings * 80;
+  }
+  return def;
 }
 
 function getTotalTroops(c, type) {
@@ -199,6 +240,35 @@ function removeTroops(c, type, amount) {
   }
 }
 
+function destroyBuildings(c, count) {
+  let left = count;
+  for (const s of c.states) {
+    if (left <= 0) break;
+    if (!s.buildings) continue;
+    for (const key of Object.keys(s.buildings)) {
+      if (left <= 0) break;
+      if (key === 'defense') continue;
+      const have = s.buildings[key] || 0;
+      const take = Math.min(have, left);
+      s.buildings[key] = have - take;
+      if (s.buildings[key] <= 0) delete s.buildings[key];
+      left -= take;
+    }
+  }
+}
+
+function destroyTroops(c, percent) {
+  for (const s of c.states) {
+    if (!s.troops) continue;
+    for (const key of Object.keys(s.troops)) {
+      const have = s.troops[key] || 0;
+      const loss = Math.floor(have * percent);
+      s.troops[key] = have - loss;
+      if (s.troops[key] <= 0) delete s.troops[key];
+    }
+  }
+}
+
 function resetDailyIfNeeded(c) {
   const today = todayKey();
   if (c.lastStatementDay !== today) {
@@ -207,23 +277,30 @@ function resetDailyIfNeeded(c) {
   }
 }
 
-function getPublicState() {
+// Public view: limited info (fog of war)
+function getPublicState(isAdmin = false) {
   return {
-    countries: world.countries.map(c => ({
-      id: c.id,
-      originalName: c.originalName,
-      name: c.name,
-      ownerName: c.ownerName,
-      numStates: c.states.length,
-      military: getMilitaryPower(c),
-      income: getCountryIncome(c),
-      hasNuke: !!c.hasNuke,
-      taken: !!c.ownerName,
-      money: c.ownerName ? c.money : null
-    })),
+    countries: world.countries.map(c => {
+      const base = {
+        id: c.id,
+        originalName: c.originalName,
+        name: c.name,
+        ownerName: c.ownerName,
+        numStates: c.states.length,
+        taken: !!c.ownerName,
+        hasNuke: isAdmin ? !!c.hasNuke : undefined
+      };
+      if (isAdmin) {
+        base.money = c.money;
+        base.military = getMilitaryPower(c);
+        base.income = getCountryIncome(c);
+        base.states = c.states;
+        base.hasNuke = !!c.hasNuke;
+      }
+      return base;
+    }),
     log: world.log.slice(-30),
-    statements: world.statements.slice(-40),
-    turn: world.turn,
+    statements: world.statements.slice(-50),
     playerCount: [...wss.clients].filter(c => c.countryId != null).length,
     global: getGlobalState()
   };
@@ -239,10 +316,12 @@ function getPrivateState(countryId) {
     states: c.states,
     income: getCountryIncome(c),
     military: getMilitaryPower(c),
+    defense: getDefensePower(c),
     neighbors: NEIGHBORS[countryId] || [],
     hasNuke: !!c.hasNuke,
     statementsToday: c.statementsToday,
-    statementsLeft: Math.max(0, dailyStatementLimit - c.statementsToday)
+    statementsLeft: Math.max(0, dailyStatementLimit - c.statementsToday),
+    nextIncomeIn: Math.max(0, INCOME_INTERVAL_MS - (Date.now() - (c.lastIncomeAt || 0)))
   };
 }
 
@@ -258,12 +337,14 @@ function sendTo(ws, data) {
 }
 
 function broadcastState() {
-  const pub = getPublicState();
   for (const client of wss.clients) {
     if (client.readyState === 1) {
       sendTo(client, {
         type: 'state_update',
-        payload: { public: pub, private: getPrivateState(client.countryId) }
+        payload: {
+          public: getPublicState(!!client.isAdmin),
+          private: getPrivateState(client.countryId)
+        }
       });
     }
   }
@@ -282,24 +363,30 @@ wss.on('connection', (ws) => {
   ws.isAdmin = false;
 
   sendTo(ws, { type: 'global_update', payload: getGlobalState() });
-  sendTo(ws, { type: 'state_update', payload: { public: getPublicState(), private: null } });
+  sendTo(ws, { type: 'state_update', payload: { public: getPublicState(false), private: null } });
 
   ws.on('message', (raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     const { type, payload } = msg;
 
-    // ----- ADMIN -----
+    // ----- ADMIN LOGIN -----
     if (type === 'admin_login') {
       if (payload.password === ADMIN_PASSWORD) {
         ws.isAdmin = true;
         sendTo(ws, { type: 'admin_ok', payload: { global: getGlobalState() } });
+        // send full data
+        sendTo(ws, {
+          type: 'state_update',
+          payload: { public: getPublicState(true), private: getPrivateState(ws.countryId) }
+        });
       } else {
-        sendTo(ws, { type: 'error', payload: { message: 'رمز اشتباه است' } });
+        sendTo(ws, { type: 'error', payload: { message: 'رمز ادمین اشتباه است' } });
       }
       return;
     }
 
+    // ----- ADMIN ACTIONS -----
     if (type === 'admin_action' && ws.isAdmin) {
       const action = payload.action;
 
@@ -314,57 +401,102 @@ wss.on('connection', (ws) => {
         warEndTime = Date.now() + minutes * 60 * 1000;
         globalMessage = `⚔️ جنگ زمان‌دار (${minutes} دقیقه)`;
       }
-      if (action === 'set_message') {
-        globalMessage = (payload.text || '').slice(0, 200);
-      }
+      if (action === 'set_message') globalMessage = (payload.text || '').slice(0, 200);
       if (action === 'clear_message') globalMessage = '';
 
       if (action === 'give_nuke') {
         const cid = payload.countryId;
         if (cid >= 0 && cid < 20) {
           world.countries[cid].hasNuke = true;
-          addLog(`☢️ سازمان ملل به ${world.countries[cid].name} بمب اتم داد`);
+          addLog(`☢️ ادمین به ${world.countries[cid].name} بمب اتم داد`);
         }
       }
       if (action === 'remove_nuke') {
         const cid = payload.countryId;
         if (cid >= 0 && cid < 20) {
           world.countries[cid].hasNuke = false;
-          addLog(`سازمان ملل بمب اتم ${world.countries[cid].name} را گرفت`);
+          addLog(`ادمین بمب اتم ${world.countries[cid].name} را گرفت`);
         }
       }
 
-      // بیانیه سازمان ملل
+      // دادن پول
+      if (action === 'give_money') {
+        const cid = payload.countryId;
+        const amount = parseInt(payload.amount) || 0;
+        if (cid >= 0 && cid < 20 && amount !== 0) {
+          world.countries[cid].money = Math.max(0, world.countries[cid].money + amount);
+          addLog(`ادمین به ${world.countries[cid].name} مبلغ ${amount} ${amount > 0 ? 'داد' : 'کم کرد'}`);
+        }
+      }
+
+      // دادن واحد نظامی
+      if (action === 'give_unit') {
+        const cid = payload.countryId;
+        const unitType = payload.unitType;
+        const count = parseInt(payload.count) || 1;
+        if (cid >= 0 && cid < 20 && UNITS[unitType] && unitType !== 'nuke') {
+          const c = world.countries[cid];
+          if (c.states.length > 0) {
+            const st = c.states[0];
+            if (!st.troops) st.troops = {};
+            st.troops[unitType] = (st.troops[unitType] || 0) + count;
+            addLog(`ادمین به ${c.name} تعداد ${count} ${UNITS[unitType].name} داد`);
+          }
+        }
+      }
+
+      // دادن ساختمان
+      if (action === 'give_building') {
+        const cid = payload.countryId;
+        const buildingType = payload.buildingType;
+        const count = parseInt(payload.count) || 1;
+        if (cid >= 0 && cid < 20 && BUILDINGS[buildingType]) {
+          const c = world.countries[cid];
+          if (c.states.length > 0) {
+            const st = c.states[0];
+            if (!st.buildings) st.buildings = {};
+            st.buildings[buildingType] = (st.buildings[buildingType] || 0) + count;
+            addLog(`ادمین به ${c.name} تعداد ${count} ${BUILDINGS[buildingType].name} داد`);
+          }
+        }
+      }
+
       if (action === 'un_statement') {
         const text = (payload.text || '').trim().slice(0, 300);
         if (text) {
-          world.statements.push({
-            from: 'سازمان ملل',
-            fromType: 'un',
-            text,
-            time: Date.now()
-          });
+          world.statements.push({ from: 'سازمان ملل', fromType: 'un', text, time: Date.now() });
           addLog(`🇺🇳 سازمان ملل بیانیه داد`);
-          markDirty();
         }
       }
 
-      // تنظیم سقف بیانیه روزانه
       if (action === 'set_statement_limit') {
         dailyStatementLimit = Math.max(1, Math.min(50, parseInt(payload.limit) || 8));
       }
 
+      // حذف بیانیه
+      if (action === 'delete_statement') {
+        const idx = payload.index;
+        if (typeof idx === 'number' && idx >= 0 && idx < world.statements.length) {
+          world.statements.splice(idx, 1);
+          markDirty();
+        }
+      }
+
+      markDirty();
       broadcastAll({ type: 'global_update', payload: getGlobalState() });
       broadcastState();
       saveWorld();
       return;
     }
 
-    // ----- JOIN -----
+    // ----- JOIN (new country claim) -----
     if (type === 'join') {
       const name = (payload.name || '').trim().slice(0, 20);
+      const password = (payload.password || '').trim();
       const countryId = payload.countryId;
+
       if (!name) return sendTo(ws, { type: 'error', payload: { message: 'اسم وارد کن' } });
+      if (!password || password.length < 3) return sendTo(ws, { type: 'error', payload: { message: 'رمز حداقل ۳ کاراکتر' } });
       if (countryId < 0 || countryId > 19) return sendTo(ws, { type: 'error', payload: { message: 'کشور نامعتبر' } });
 
       const currentPlayers = [...wss.clients].filter(c => c.countryId != null).length;
@@ -373,49 +505,58 @@ wss.on('connection', (ws) => {
       }
 
       const country = world.countries[countryId];
-      if (country.ownerName && country.ownerName !== name) {
+      if (country.ownerName) {
         return sendTo(ws, { type: 'error', payload: { message: 'این کشور گرفته شده' } });
       }
 
-      // اسم تکراری؟
-      const existing = world.countries.find(c => c.ownerName === name && c.id !== countryId);
+      const existing = world.countries.find(c => c.ownerName === name);
       if (existing) {
         return sendTo(ws, { type: 'error', payload: { message: 'این اسم قبلاً استفاده شده' } });
       }
 
-      if (ws.countryId != null && ws.countryId !== countryId) {
-        const old = world.countries[ws.countryId];
-        if (old.ownerName === ws.playerName) old.ownerName = null;
-      }
-
       country.ownerName = name;
+      country.passwordHash = hashPass(password);
       country.name = payload.customName ? payload.customName.slice(0, 18) : country.originalName;
       if (!country.money || country.money < 1000) country.money = 5500;
+      country.lastIncomeAt = Date.now();
 
       ws.countryId = countryId;
       ws.playerName = name;
 
       addLog(`🏳️ ${name} کشور ${country.name} را گرفت`);
+      markDirty();
       saveWorld();
 
       sendTo(ws, {
         type: 'joined',
-        payload: { countryId, public: getPublicState(), private: getPrivateState(countryId) }
+        payload: { countryId, public: getPublicState(false), private: getPrivateState(countryId) }
       });
       broadcastState();
     }
 
-    if (type === 'reconnect') {
+    // ----- LOGIN (returning player) -----
+    if (type === 'login') {
       const name = (payload.name || '').trim();
+      const password = (payload.password || '').trim();
       const country = world.countries.find(c => c.ownerName === name);
-      if (country) {
-        ws.countryId = country.id;
-        ws.playerName = name;
-        sendTo(ws, {
-          type: 'joined',
-          payload: { countryId: country.id, public: getPublicState(), private: getPrivateState(country.id) }
-        });
+
+      if (!country) {
+        return sendTo(ws, { type: 'error', payload: { message: 'کشوری با این اسم پیدا نشد' } });
       }
+      if (!country.passwordHash || country.passwordHash !== hashPass(password)) {
+        return sendTo(ws, { type: 'error', payload: { message: 'رمز اشتباه است' } });
+      }
+
+      ws.countryId = country.id;
+      ws.playerName = name;
+
+      // process pending income
+      processIncomes();
+
+      sendTo(ws, {
+        type: 'joined',
+        payload: { countryId: country.id, public: getPublicState(!!ws.isAdmin), private: getPrivateState(country.id) }
+      });
     }
 
     // ----- ACTIONS -----
@@ -425,7 +566,7 @@ wss.on('connection', (ws) => {
 
       const action = payload.action;
 
-      // ساخت
+      // Build
       if (action === 'build') {
         const { stateIndex, buildingType } = payload;
         if (!BUILDINGS[buildingType] || stateIndex < 0 || stateIndex >= country.states.length) return;
@@ -438,7 +579,7 @@ wss.on('connection', (ws) => {
         addLog(`🏗 ${country.name} یک ${BUILDINGS[buildingType].name} ساخت`);
       }
 
-      // آموزش
+      // Train
       else if (action === 'train') {
         const { stateIndex, unitType, count } = payload;
         if (!UNITS[unitType] || unitType === 'nuke' || count < 1 || count > 30) return;
@@ -452,20 +593,21 @@ wss.on('connection', (ws) => {
         addLog(`⚔ ${country.name} ${count} ${UNITS[unitType].name} ساخت`);
       }
 
-      // حمله
+      // Attack
       else if (action === 'attack') {
         if (!isWarAllowed()) return sendTo(ws, { type: 'error', payload: { message: 'فاز صلح است' } });
 
-        const { targetId, unitType, count } = payload;
+        const { targetId, unitType, count, targetType } = payload; // targetType: 'military' | 'economy' | 'conquer'
         if (!UNITS[unitType] || count < 1) return;
         const target = world.countries[targetId];
         if (!target || target.states.length === 0) return;
 
+        // Nuke
         if (unitType === 'nuke') {
           if (!country.hasNuke) return sendTo(ws, { type: 'error', payload: { message: 'بمب اتم نداری' } });
           if (target.states.length > 0) {
             target.states.splice(Math.floor(Math.random() * target.states.length), 1);
-            for (const s of target.states) s.troops = {};
+            destroyTroops(target, 0.5);
             country.hasNuke = false;
             addLog(`☢️ ${country.name} با بمب اتم به ${target.name} حمله کرد!`);
           }
@@ -485,41 +627,74 @@ wss.on('connection', (ws) => {
         const available = getTotalTroops(country, unitType);
         if (available < count) return sendTo(ws, { type: 'error', payload: { message: 'نیروی کافی نداری' } });
 
-        const atk = UNITS[unitType].attack * count;
-        const def = getMilitaryPower(target) + 40;
+        const atkPower = UNITS[unitType].attack * count;
+        const defPower = getDefensePower(target);
         removeTroops(country, unitType, count);
 
-        if (atk > def * 1.15 && target.states.length > 0) {
-          const stolen = target.states.splice(Math.floor(Math.random() * target.states.length), 1)[0];
-          stolen.troops = {};
-          country.states.push(stolen);
-          const loss = Math.max(1, Math.floor(count * 0.25));
-          const survivors = count - loss;
-          if (survivors > 0) {
+        const ratio = atkPower / Math.max(defPower, 1);
+
+        // Full conquest if much stronger
+        if ((targetType === 'conquer' || ratio > 2.0) && ratio > 1.5 && target.states.length > 0) {
+          // Conquer: take all states
+          const takenStates = target.states.splice(0, target.states.length);
+          for (const st of takenStates) {
+            st.troops = {};
+            country.states.push(st);
+          }
+          // clear owner if no states left
+          if (target.states.length === 0) {
+            addLog(`🏆 ${country.name} کشور ${target.name} را کاملاً فتح کرد!`);
+            target.ownerName = null;
+            target.passwordHash = null;
+            target.money = 0;
+          } else {
+            addLog(`🏆 ${country.name} بخش بزرگی از ${target.name} را فتح کرد`);
+          }
+        }
+        else if (ratio > 1.2) {
+          // Success - based on target type
+          if (targetType === 'economy') {
+            destroyBuildings(target, Math.max(1, Math.floor(count / 2)));
+            addLog(`💥 ${country.name} به زیرساخت‌های اقتصادی ${target.name} آسیب زد`);
+          } else {
+            // military target (default)
+            destroyTroops(target, 0.3 + Math.min(0.4, ratio * 0.15));
+            if (target.states.length > 1 && ratio > 1.4) {
+              const stolen = target.states.splice(Math.floor(Math.random() * target.states.length), 1)[0];
+              stolen.troops = {};
+              country.states.push(stolen);
+              addLog(`🎉 ${country.name} ایالتی از ${target.name} گرفت`);
+            } else {
+              addLog(`⚔ ${country.name} به نیروهای ${target.name} آسیب زد`);
+            }
+          }
+          // some survivors return
+          const survivors = Math.max(0, Math.floor(count * (0.4 + Math.min(0.3, ratio * 0.1))));
+          if (survivors > 0 && country.states.length > 0) {
             if (!country.states[0].troops) country.states[0].troops = {};
             country.states[0].troops[unitType] = (country.states[0].troops[unitType] || 0) + survivors;
           }
-          addLog(`🎉 ${country.name} ایالتی از ${target.name} گرفت`);
-        } else if (atk > def * 0.7) {
-          const loss = Math.max(1, Math.floor(count * 0.45));
-          const survivors = count - loss;
-          if (survivors > 0) {
+        }
+        else if (ratio > 0.8) {
+          const survivors = Math.max(0, Math.floor(count * 0.35));
+          if (survivors > 0 && country.states.length > 0) {
             if (!country.states[0].troops) country.states[0].troops = {};
             country.states[0].troops[unitType] = (country.states[0].troops[unitType] || 0) + survivors;
           }
-          addLog(`⚔ نبرد بین ${country.name} و ${target.name}`);
-        } else {
-          const loss = Math.max(1, Math.floor(count * 0.65));
-          const survivors = count - loss;
-          if (survivors > 0) {
+          destroyTroops(target, 0.15);
+          addLog(`⚔ نبرد سخت بین ${country.name} و ${target.name}`);
+        }
+        else {
+          const survivors = Math.max(0, Math.floor(count * 0.2));
+          if (survivors > 0 && country.states.length > 0) {
             if (!country.states[0].troops) country.states[0].troops = {};
             country.states[0].troops[unitType] = (country.states[0].troops[unitType] || 0) + survivors;
           }
-          addLog(`❌ حمله ${country.name} شکست خورد`);
+          addLog(`❌ حمله ${country.name} به ${target.name} شکست خورد`);
         }
       }
 
-      // انتقال پول
+      // Transfer money
       else if (action === 'transfer') {
         const { targetId, amount } = payload;
         const amt = parseInt(amount);
@@ -527,38 +702,30 @@ wss.on('connection', (ws) => {
         if (country.money < amt) return sendTo(ws, { type: 'error', payload: { message: 'پول کافی نداری' } });
         const target = world.countries[targetId];
         if (!target || !target.ownerName) return sendTo(ws, { type: 'error', payload: { message: 'کشور هدف معتبر نیست' } });
-
         country.money -= amt;
         target.money += amt;
         addLog(`💸 ${country.name} مبلغ ${amt} به ${target.name} فرستاد`);
       }
 
-      // بیانیه
+      // Statement
       else if (action === 'statement') {
         const text = (payload.text || '').trim().slice(0, 300);
         if (!text) return;
-
         resetDailyIfNeeded(country);
         if (country.statementsToday >= dailyStatementLimit) {
           return sendTo(ws, { type: 'error', payload: { message: `سقف بیانیه روزانه (${dailyStatementLimit}) پر شده` } });
         }
-
         country.statementsToday += 1;
-        world.statements.push({
-          from: country.name,
-          fromType: 'country',
-          text,
-          time: Date.now()
-        });
+        world.statements.push({ from: country.name, fromType: 'country', text, time: Date.now() });
         addLog(`📢 ${country.name} بیانیه داد`);
       }
 
-      // پایان نوبت
-      else if (action === 'end_turn') {
-        const income = getCountryIncome(country);
-        country.money += income;
-        addLog(`💰 ${country.name} ${income} درآمد گرفت`);
-        world.turn += 1;
+      // Change own password
+      else if (action === 'change_password') {
+        const newPass = (payload.password || '').trim();
+        if (newPass.length < 3) return sendTo(ws, { type: 'error', payload: { message: 'رمز حداقل ۳ کاراکتر' } });
+        country.passwordHash = hashPass(newPass);
+        sendTo(ws, { type: 'info', payload: { message: 'رمز با موفقیت عوض شد' } });
       }
 
       markDirty();
@@ -570,7 +737,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {});
 });
 
-// تایمر جنگ
+// War timer
 setInterval(() => {
   if (globalPhase === 'timed_war' && warEndTime && Date.now() >= warEndTime) {
     globalPhase = 'peace';
@@ -580,13 +747,11 @@ setInterval(() => {
   }
 }, 5000);
 
-// ذخیره هنگام خروج
 process.on('SIGINT', () => { dirty = true; saveWorld(); process.exit(0); });
 process.on('SIGTERM', () => { dirty = true; saveWorld(); process.exit(0); });
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   console.log(`\n🚀 Country War on http://localhost:${PORT}`);
-  console.log(`🔐 Admin: ${ADMIN_PASSWORD}`);
-  console.log(`💾 Safe save enabled\n`);
+  console.log(`🔐 Admin password: ${ADMIN_PASSWORD}\n`);
 });
