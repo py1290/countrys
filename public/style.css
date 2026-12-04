@@ -302,3 +302,22 @@ input:focus, select:focus { border-color: var(--primary); }
   border-radius: 4px;
 }
 .statement strong { color: #1e40af; }
+
+.daily-income-box {
+  background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+  border: 2px solid #10b981;
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+.daily-label {
+  font-size: 0.9rem;
+  color: #047857;
+  margin-bottom: 4px;
+}
+.daily-value {
+  font-size: 1.8rem;
+  font-weight: bold;
+  color: #065f46;
+}
