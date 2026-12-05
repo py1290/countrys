@@ -54,21 +54,21 @@ function fmtProd(prod) {
 }
 function getBuildings() {
   return {
-    mine:{name:'معدن', cost:{money:800}, produce:{metal:105,money:60}},
-    deep_mine:{name:'معدن عمیق', cost:{money:2200,metal:30,oil:10}, produce:{metal:225,money:90}},
-    refinery:{name:'پالایشگاه', cost:{money:1500,metal:20}, produce:{oil:135,money:75}},
-    oilrig:{name:'دکل نفتی', cost:{money:3500,metal:50,food:10}, produce:{oil:270,money:105}},
-    factory:{name:'کارخانه', cost:{money:2200,metal:40,oil:10}, produce:{money:180,metal:45}},
-    heavy_ind:{name:'صنایع سنگین', cost:{money:4500,metal:80,oil:30,food:10}, produce:{money:300,metal:105}},
-    farm:{name:'مزرعه', cost:{money:900}, produce:{food:150,money:45}},
-    agrihub:{name:'قطب کشاورزی', cost:{money:2800,metal:20,oil:10}, produce:{food:330,money:82}},
-    power:{name:'نیروگاه', cost:{money:1100,metal:15}, produce:{oil:60,money:75}},
-    solar:{name:'نیروگاه خورشیدی', cost:{money:2000,metal:40}, produce:{money:150,oil:45}},
-    bank:{name:'بانک', cost:{money:3000}, produce:{money:1400}},
-    stock:{name:'بورس', cost:{money:5000,metal:10,oil:10,food:10}, produce:{money:2200}},
-    trade:{name:'مرکز تجارت', cost:{money:2800,metal:10,oil:10,food:10}, produce:{money:270,food:38}},
-    port:{name:'بندر تجاری', cost:{money:4000,metal:40,oil:20,food:20}, produce:{money:420,oil:60,food:60}},
-    tech:{name:'مرکز فناوری', cost:{money:3800,metal:30,oil:20,food:10}, produce:{money:300,metal:60}},
+    mine:{name:'معدن', cost:{money:800}, produce:{metal:400,money:400}},
+    deep_mine:{name:'معدن عمیق', cost:{money:2200,metal:30,oil:10}, produce:{metal:1100,money:1100}},
+    refinery:{name:'پالایشگاه', cost:{money:1500,metal:20}, produce:{oil:750,money:750}},
+    oilrig:{name:'دکل نفتی', cost:{money:3500,metal:50,food:10}, produce:{oil:1750,money:1750}},
+    factory:{name:'کارخانه', cost:{money:2200,metal:40,oil:10}, produce:{money:1100,metal:1100}},
+    heavy_ind:{name:'صنایع سنگین', cost:{money:4500,metal:80,oil:30,food:10}, produce:{money:2250,metal:2250}},
+    farm:{name:'مزرعه', cost:{money:900}, produce:{food:450,money:450}},
+    agrihub:{name:'قطب کشاورزی', cost:{money:2800,metal:20,oil:10}, produce:{food:1400,money:1400}},
+    power:{name:'نیروگاه', cost:{money:1100,metal:15}, produce:{oil:550,money:550}},
+    solar:{name:'نیروگاه خورشیدی', cost:{money:2000,metal:40}, produce:{money:1000,oil:1000}},
+    bank:{name:'بانک', cost:{money:3000}, produce:{money:1500}},
+    stock:{name:'بورس', cost:{money:5000,metal:10,oil:10,food:10}, produce:{money:2500}},
+    trade:{name:'مرکز تجارت', cost:{money:2800,metal:10,oil:10,food:10}, produce:{money:1400,food:1400}},
+    port:{name:'بندر تجاری', cost:{money:4000,metal:40,oil:20,food:20}, produce:{money:2000,oil:2000,food:2000}},
+    tech:{name:'مرکز فناوری', cost:{money:3800,metal:30,oil:20,food:10}, produce:{money:1900,metal:1900}},
     defense:{name:'پدافند سبک', cost:{money:1800,metal:30}, produce:{}, def:60},
     bunker:{name:'پناهگاه', cost:{money:3200,metal:50,food:10}, produce:{}, def:120},
     aa:{name:'پدافند هوایی', cost:{money:2500,metal:40,oil:15}, produce:{}, def:90},
@@ -390,16 +390,29 @@ function showTrain() {
   }
   const U = getUnits();
   const opts = privateState.states.map((s,i) => `<option value="${i}">${s.name}</option>`).join('');
-  const uopts = Object.entries(U).map(([k,v]) => `<option value="${k}">${v.name} (${fmtCost(v.cost)})</option>`).join('');
+  const cards = Object.entries(U).map(([k,v]) => {
+    return `<label class="build-card">
+      <input type="radio" name="train-type" value="${k}" />
+      <div class="build-card-body">
+        <div class="build-card-title">${v.name}</div>
+        <div class="build-card-cost">هزینه هر واحد: ${fmtCost(v.cost)}</div>
+      </div>
+    </label>`;
+  }).join('');
   openActionPanel(`<div class="action-form">
-    <label>ایالت</label><select id="train-state">${opts}</select>
-    <label>نیرو</label><select id="train-type">${uopts}</select>
-    <label>تعداد</label><input type="number" id="train-count" value="1" min="1" max="30"/>
+    <label>ایالت</label>
+    <select id="train-state">${opts}</select>
+    <label style="margin-top:10px">انتخاب نیرو</label>
+    <div class="build-grid">${cards}</div>
+    <label>تعداد</label>
+    <input type="number" id="train-count" value="1" min="1" max="30"/>
     <button class="btn btn-primary" onclick="doTrain()">آموزش</button>
     <button class="btn" onclick="document.getElementById('action-area').innerHTML=''">بستن</button></div>`);
 }
 function doTrain() {
-  send('action', { action:'train', stateIndex:+document.getElementById('train-state').value, unitType:document.getElementById('train-type').value, count:+document.getElementById('train-count').value||1 });
+  const selected = document.querySelector('input[name="train-type"]:checked');
+  if (!selected) { alert('یک نیرو انتخاب کن'); return; }
+  send('action', { action:'train', stateIndex:+document.getElementById('train-state').value, unitType:selected.value, count:+document.getElementById('train-count').value||1 });
   document.getElementById('action-area').innerHTML = '';
 }
 
