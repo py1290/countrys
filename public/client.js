@@ -54,21 +54,21 @@ function fmtProd(prod) {
 }
 function getBuildings() {
   return {
-    mine:{name:'معدن', cost:{money:800}, produce:{metal:70,money:40}},
-    deep_mine:{name:'معدن عمیق', cost:{money:2200,metal:30,oil:10}, produce:{metal:150,money:60}},
-    refinery:{name:'پالایشگاه', cost:{money:1500,metal:20}, produce:{oil:90,money:50}},
-    oilrig:{name:'دکل نفتی', cost:{money:3500,metal:50,food:10}, produce:{oil:180,money:70}},
-    factory:{name:'کارخانه', cost:{money:2200,metal:40,oil:10}, produce:{money:120,metal:30}},
-    heavy_ind:{name:'صنایع سنگین', cost:{money:4500,metal:80,oil:30,food:10}, produce:{money:200,metal:70}},
-    farm:{name:'مزرعه', cost:{money:900}, produce:{food:100,money:30}},
-    agrihub:{name:'قطب کشاورزی', cost:{money:2800,metal:20,oil:10}, produce:{food:220,money:55}},
-    power:{name:'نیروگاه', cost:{money:1100,metal:15}, produce:{oil:40,money:50}},
-    solar:{name:'نیروگاه خورشیدی', cost:{money:2000,metal:40}, produce:{money:100,oil:30}},
+    mine:{name:'معدن', cost:{money:800}, produce:{metal:105,money:60}},
+    deep_mine:{name:'معدن عمیق', cost:{money:2200,metal:30,oil:10}, produce:{metal:225,money:90}},
+    refinery:{name:'پالایشگاه', cost:{money:1500,metal:20}, produce:{oil:135,money:75}},
+    oilrig:{name:'دکل نفتی', cost:{money:3500,metal:50,food:10}, produce:{oil:270,money:105}},
+    factory:{name:'کارخانه', cost:{money:2200,metal:40,oil:10}, produce:{money:180,metal:45}},
+    heavy_ind:{name:'صنایع سنگین', cost:{money:4500,metal:80,oil:30,food:10}, produce:{money:300,metal:105}},
+    farm:{name:'مزرعه', cost:{money:900}, produce:{food:150,money:45}},
+    agrihub:{name:'قطب کشاورزی', cost:{money:2800,metal:20,oil:10}, produce:{food:330,money:82}},
+    power:{name:'نیروگاه', cost:{money:1100,metal:15}, produce:{oil:60,money:75}},
+    solar:{name:'نیروگاه خورشیدی', cost:{money:2000,metal:40}, produce:{money:150,oil:45}},
     bank:{name:'بانک', cost:{money:3000}, produce:{money:1400}},
     stock:{name:'بورس', cost:{money:5000,metal:10,oil:10,food:10}, produce:{money:2200}},
-    trade:{name:'مرکز تجارت', cost:{money:2800,metal:10,oil:10,food:10}, produce:{money:180,food:25}},
-    port:{name:'بندر تجاری', cost:{money:4000,metal:40,oil:20,food:20}, produce:{money:280,oil:40,food:40}},
-    tech:{name:'مرکز فناوری', cost:{money:3800,metal:30,oil:20,food:10}, produce:{money:200,metal:40}},
+    trade:{name:'مرکز تجارت', cost:{money:2800,metal:10,oil:10,food:10}, produce:{money:270,food:38}},
+    port:{name:'بندر تجاری', cost:{money:4000,metal:40,oil:20,food:20}, produce:{money:420,oil:60,food:60}},
+    tech:{name:'مرکز فناوری', cost:{money:3800,metal:30,oil:20,food:10}, produce:{money:300,metal:60}},
     defense:{name:'پدافند سبک', cost:{money:1800,metal:30}, produce:{}, def:60},
     bunker:{name:'پناهگاه', cost:{money:3200,metal:50,food:10}, produce:{}, def:120},
     aa:{name:'پدافند هوایی', cost:{money:2500,metal:40,oil:15}, produce:{}, def:90},
@@ -356,18 +356,30 @@ function showBuild() {
   }
   const B = getBuildings();
   const opts = privateState.states.map((s,i) => `<option value="${i}">${s.name}</option>`).join('');
-  const bopts = Object.entries(B).map(([k,v]) => {
-    const def = v.def ? ` | 🛡${v.def}` : '';
-    return `<option value="${k}">${v.name} (${fmtCost(v.cost)}${fmtProd(v.produce)}${def})</option>`;
+  const cards = Object.entries(B).map(([k,v]) => {
+    const def = v.def ? `<span class="tag tag-def">🛡 ${v.def}</span>` : '';
+    const prod = fmtProd(v.produce).replace(' | ', '');
+    return `<label class="build-card">
+      <input type="radio" name="build-type" value="${k}" />
+      <div class="build-card-body">
+        <div class="build-card-title">${v.name}</div>
+        <div class="build-card-cost">هزینه: ${fmtCost(v.cost)}</div>
+        <div class="build-card-prod">${prod || 'بدون درآمد'}${def}</div>
+      </div>
+    </label>`;
   }).join('');
   openActionPanel(`<div class="action-form">
-    <label>ایالت</label><select id="build-state">${opts}</select>
-    <label>ساختمان</label><select id="build-type">${bopts}</select>
+    <label>ایالت</label>
+    <select id="build-state">${opts}</select>
+    <label style="margin-top:10px">انتخاب ساختمان</label>
+    <div class="build-grid" id="build-type-grid">${cards}</div>
     <button class="btn btn-primary" onclick="doBuild()">ساخت</button>
     <button class="btn" onclick="document.getElementById('action-area').innerHTML=''">بستن</button></div>`);
 }
 function doBuild() {
-  send('action', { action:'build', stateIndex:+document.getElementById('build-state').value, buildingType:document.getElementById('build-type').value });
+  const selected = document.querySelector('input[name="build-type"]:checked');
+  if (!selected) { alert('یک ساختمان انتخاب کن'); return; }
+  send('action', { action:'build', stateIndex:+document.getElementById('build-state').value, buildingType:selected.value });
   document.getElementById('action-area').innerHTML = '';
 }
 
