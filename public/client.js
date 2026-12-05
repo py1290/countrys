@@ -122,6 +122,17 @@ function handleMessage(msg) {
     localStorage.removeItem('cw_token');
     return;
   }
+  if (type === 'kicked') {
+    localStorage.removeItem('cw_token');
+    myCountryId = null;
+    myName = null;
+    privateState = null;
+    alert(payload.message || 'اخراج شدی');
+    document.getElementById('screen-game').classList.add('hidden');
+    document.getElementById('screen-admin').classList.add('hidden');
+    document.getElementById('screen-home').classList.remove('hidden');
+    return;
+  }
   if (type === 'world_reset') {
     localStorage.removeItem('cw_token');
     myCountryId = null;
@@ -134,6 +145,31 @@ function handleMessage(msg) {
     return;
   }
   if (type === 'global_update') { globalState = payload; updateGlobalBar(); return; }
+  if (type === 'admin_system_errors') {
+    const el = document.getElementById('admin-system-errors');
+    if (!el) return;
+    const errors = payload.errors || [];
+    el.innerHTML = errors.length ? errors.map(e => {
+      const t = new Date(e.time).toLocaleString('fa-IR');
+      return `<div style="border-bottom:1px solid #eee;padding:5px 0">
+        <span class="hint">[${t}] ${e.where || ''}</span><br>
+        <strong style="color:#b91c1c">${e.message || ''}</strong>
+        ${e.stack ? `<details><summary class="hint">جزئیات</summary><pre style="white-space:pre-wrap;font-size:0.72rem">${e.stack}</pre></details>` : ''}
+      </div>`;
+    }).join('') : '<div class="hint">خطایی ثبت نشده</div>';
+    return;
+  }
+  if (type === 'admin_logs') {
+    const el = document.getElementById('admin-logs');
+    if (!el) return;
+    const logs = payload.logs || [];
+    el.innerHTML = logs.length ? logs.map(l => {
+      const d = new Date(l.time);
+      const t = d.toLocaleString('fa-IR');
+      return `<div style="border-bottom:1px solid #eee;padding:4px 0"><span class="hint">[${t}] ${l.kind}</span><br>${l.message}</div>`;
+    }).join('') : '<div class="hint">لاگی نیست</div>';
+    return;
+  }
   if (type === 'admin_ok') {
     isAdmin = true;
     globalState = payload.global;
@@ -155,7 +191,7 @@ function handleMessage(msg) {
     if (payload.public?.global) { globalState = payload.public.global; updateGlobalBar(); }
     if (myCountryId != null) renderGame();
     else renderHomeMap();
-    if (isAdmin) { populateAdminCountrySelect(); renderAdminStatements(); }
+    if (isAdmin) { populateAdminCountrySelect(); renderAdminStatements(); renderAdminPlayers(); }
   }
 }
 
@@ -649,6 +685,9 @@ function showAdminPanel() {
   updateAdminStatus();
   populateAdminCountrySelect();
   renderAdminStatements();
+  renderAdminPlayers();
+  adminLoadLogs('all');
+  adminLoadErrors();
 }
 function updateAdminStatus() {
   const el = document.getElementById('admin-status');
@@ -673,6 +712,55 @@ function renderAdminStatements() {
   ).join('') || '—';
 }
 
+
+
+function renderAdminPlayers() {
+  const el = document.getElementById('admin-players');
+  const sel = document.getElementById('admin-player-country');
+  if (!el || !publicState) return;
+  const list = publicState.countries.filter(c => c.taken || c.banned);
+  el.innerHTML = list.length ? list.map(c => {
+    const st = [];
+    if (c.online) st.push('🟢 آنلاین'); else st.push('⚫ آفلاین');
+    if (c.banned) st.push('🚫 بن');
+    if (c.frozen) st.push('🔒 قفل');
+    if (c.conquered) st.push('🏳 فتح');
+    const res = c.resources ? `💰${c.resources.money||0}` : (c.money != null ? `💰${c.money}` : '');
+    const mil = c.military != null ? `⚔${c.military}` : '';
+    return `<div style="border-bottom:1px solid #eee;padding:6px 0;cursor:pointer" onclick="document.getElementById('admin-player-country').value='${c.id}'">
+      <strong>${c.name}</strong> (${c.ownerName||'—'}) — ${st.join(' | ')}
+      <div class="hint">${res} ${mil} | ایالت: ${c.numStates}</div>
+    </div>`;
+  }).join('') : '<div class="hint">بازیکنی نیست</div>';
+  if (sel) {
+    sel.innerHTML = publicState.countries.map(c =>
+      `<option value="${c.id}">${c.name} ${c.ownerName?'('+c.ownerName+')':''}</option>`
+    ).join('');
+  }
+}
+function adminLoadErrors() { send('admin_action', { action: 'get_system_errors' }); }
+function adminClearErrors() {
+  if (!confirm('خطاهای سیستمی پاک شوند؟')) return;
+  send('admin_action', { action: 'clear_system_errors' });
+}
+function adminLoadLogs(kind) { send('admin_action', { action: 'get_logs', kind: kind || 'all' }); }
+function adminClearLogs() {
+  if (!confirm('همه لاگ‌ها پاک شود؟')) return;
+  send('admin_action', { action: 'clear_logs' });
+}
+function adminKick() { send('admin_action', { action:'kick_player', countryId:+document.getElementById('admin-player-country').value }); }
+function adminBan() { if(confirm('بن شود؟')) send('admin_action', { action:'ban_player', countryId:+document.getElementById('admin-player-country').value }); }
+function adminUnban() { send('admin_action', { action:'unban_player', countryId:+document.getElementById('admin-player-country').value }); }
+function adminFreeze() { send('admin_action', { action:'freeze_player', countryId:+document.getElementById('admin-player-country').value }); }
+function adminUnfreeze() { send('admin_action', { action:'unfreeze_player', countryId:+document.getElementById('admin-player-country').value }); }
+function adminResetPass() {
+  const password = document.getElementById('admin-reset-pass').value || '1234';
+  send('admin_action', { action:'reset_player_password', countryId:+document.getElementById('admin-player-country').value, password });
+}
+function adminReleaseCountry() {
+  if (!confirm('کشور کاملاً آزاد شود و پیشرفت پاک شود؟')) return;
+  send('admin_action', { action:'release_country', countryId:+document.getElementById('admin-player-country').value });
+}
 
 function adminSetStatementLimit() {
   const limit = +document.getElementById('admin-statement-limit').value || 8;
