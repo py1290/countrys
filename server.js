@@ -195,21 +195,21 @@ const NEIGHBORS = {
 };
 
 const BUILDINGS = {
-  mine:       { name: "معدن",          cost: { money: 800, metal: 0, oil: 0, food: 0 },      produce: { metal: 40, money: 20 }, defense: 0 },
-  deep_mine:  { name: "معدن عمیق",     cost: { money: 2200, metal: 30, oil: 10, food: 0 },   produce: { metal: 90, money: 35 }, defense: 0 },
-  refinery:   { name: "پالایشگاه",     cost: { money: 1500, metal: 20, oil: 0, food: 0 },     produce: { oil: 50, money: 30 }, defense: 0 },
-  oilrig:     { name: "دکل نفتی",      cost: { money: 3500, metal: 50, oil: 0, food: 10 },   produce: { oil: 110, money: 40 }, defense: 0 },
-  factory:    { name: "کارخانه",       cost: { money: 2200, metal: 40, oil: 10, food: 0 },   produce: { money: 60, metal: 15 }, defense: 0 },
-  heavy_ind:  { name: "صنایع سنگین",   cost: { money: 4500, metal: 80, oil: 30, food: 10 },  produce: { money: 100, metal: 40 }, defense: 0 },
-  farm:       { name: "مزرعه",         cost: { money: 900, metal: 0, oil: 0, food: 0 },       produce: { food: 55, money: 15 }, defense: 0 },
-  agrihub:    { name: "قطب کشاورزی",   cost: { money: 2800, metal: 20, oil: 10, food: 0 },   produce: { food: 130, money: 30 }, defense: 0 },
-  power:      { name: "نیروگاه",       cost: { money: 1100, metal: 15, oil: 0, food: 0 },     produce: { oil: 20, money: 25 }, defense: 0 },
-  solar:      { name: "نیروگاه خورشیدی", cost: { money: 2000, metal: 40, oil: 0, food: 0 },   produce: { money: 55, oil: 15 }, defense: 0 },
-  bank:       { name: "بانک",          cost: { money: 3000, metal: 0, oil: 0, food: 0 },      produce: { money: 120 }, defense: 0 },
-  stock:      { name: "بورس",          cost: { money: 5000, metal: 10, oil: 10, food: 10 },  produce: { money: 200 }, defense: 0 },
-  trade:      { name: "مرکز تجارت",    cost: { money: 2800, metal: 10, oil: 10, food: 10 },  produce: { money: 90, food: 10 }, defense: 0 },
-  port:       { name: "بندر تجاری",    cost: { money: 4000, metal: 40, oil: 20, food: 20 },  produce: { money: 150, oil: 20, food: 20 }, defense: 0 },
-  tech:       { name: "مرکز فناوری",   cost: { money: 3800, metal: 30, oil: 20, food: 10 },  produce: { money: 110, metal: 20 }, defense: 0 },
+  mine:       { name: "معدن",          cost: { money: 800, metal: 0, oil: 0, food: 0 },      produce: { metal: 70, money: 40 }, defense: 0 },
+  deep_mine:  { name: "معدن عمیق",     cost: { money: 2200, metal: 30, oil: 10, food: 0 },   produce: { metal: 150, money: 60 }, defense: 0 },
+  refinery:   { name: "پالایشگاه",     cost: { money: 1500, metal: 20, oil: 0, food: 0 },     produce: { oil: 90, money: 50 }, defense: 0 },
+  oilrig:     { name: "دکل نفتی",      cost: { money: 3500, metal: 50, oil: 0, food: 10 },   produce: { oil: 180, money: 70 }, defense: 0 },
+  factory:    { name: "کارخانه",       cost: { money: 2200, metal: 40, oil: 10, food: 0 },   produce: { money: 120, metal: 30 }, defense: 0 },
+  heavy_ind:  { name: "صنایع سنگین",   cost: { money: 4500, metal: 80, oil: 30, food: 10 },  produce: { money: 200, metal: 70 }, defense: 0 },
+  farm:       { name: "مزرعه",         cost: { money: 900, metal: 0, oil: 0, food: 0 },       produce: { food: 100, money: 30 }, defense: 0 },
+  agrihub:    { name: "قطب کشاورزی",   cost: { money: 2800, metal: 20, oil: 10, food: 0 },   produce: { food: 220, money: 55 }, defense: 0 },
+  power:      { name: "نیروگاه",       cost: { money: 1100, metal: 15, oil: 0, food: 0 },     produce: { oil: 40, money: 50 }, defense: 0 },
+  solar:      { name: "نیروگاه خورشیدی", cost: { money: 2000, metal: 40, oil: 0, food: 0 },   produce: { money: 100, oil: 30 }, defense: 0 },
+  bank:       { name: "بانک",          cost: { money: 3000, metal: 0, oil: 0, food: 0 },      produce: { money: 1400 }, defense: 0 },
+  stock:      { name: "بورس",          cost: { money: 5000, metal: 10, oil: 10, food: 10 },  produce: { money: 2200 }, defense: 0 },
+  trade:      { name: "مرکز تجارت",    cost: { money: 2800, metal: 10, oil: 10, food: 10 },  produce: { money: 180, food: 25 }, defense: 0 },
+  port:       { name: "بندر تجاری",    cost: { money: 4000, metal: 40, oil: 20, food: 20 },  produce: { money: 280, oil: 40, food: 40 }, defense: 0 },
+  tech:       { name: "مرکز فناوری",   cost: { money: 3800, metal: 30, oil: 20, food: 10 },  produce: { money: 200, metal: 40 }, defense: 0 },
   defense:    { name: "پدافند سبک",    cost: { money: 1800, metal: 30, oil: 0, food: 0 },    produce: {}, defense: 60 },
   bunker:     { name: "پناهگاه",       cost: { money: 3200, metal: 50, oil: 0, food: 10 },   produce: {}, defense: 120 },
   aa:         { name: "پدافند هوایی",  cost: { money: 2500, metal: 40, oil: 15, food: 0 },   produce: {}, defense: 90 },
@@ -382,7 +382,7 @@ function addRes(c, prod, mult = 1) {
 }
 function getIncomeBreakdown(c) {
   const total = emptyRes();
-  total.money += 30; // base
+  total.money += 80; // base
   for (const s of c.states) {
     for (const [t, n] of Object.entries(s.buildings || {})) {
       const b = BUILDINGS[t];
