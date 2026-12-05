@@ -101,6 +101,48 @@
           </div>
         </div>
         
+        
+        
+        
+        <div class="admin-section">
+          <h3>🛠 خطاهای سیستمی</h3>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="adminLoadErrors()">بارگذاری خطاها</button>
+            <button class="btn btn-danger" onclick="adminClearErrors()">پاک کردن</button>
+          </div>
+          <div id="admin-system-errors" class="log" style="max-height:200px;overflow:auto;margin-top:8px;font-size:0.8rem"></div>
+        </div>
+        <div class="admin-section">
+          <h3>📋 لاگ سیستم</h3>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="adminLoadLogs('all')">همه</button>
+            <button class="btn" onclick="adminLoadLogs('admin')">ادمین</button>
+            <button class="btn" onclick="adminLoadLogs('security')">امنیت</button>
+            <button class="btn" onclick="adminLoadLogs('game')">بازی</button>
+            <button class="btn btn-danger" onclick="adminClearLogs()">پاک کردن لاگ</button>
+          </div>
+          <div id="admin-logs" class="log" style="max-height:240px;overflow:auto;margin-top:8px;font-size:0.82rem"></div>
+        </div>
+        <div class="admin-section">
+          <h3>👥 مدیریت بازیکنان</h3>
+          <div id="admin-players" class="log" style="max-height:280px;overflow:auto"></div>
+          <div class="form-group" style="margin-top:10px">
+            <label>کشور انتخاب‌شده (از لیست بالا یا سلکت)</label>
+            <select id="admin-player-country"></select>
+          </div>
+          <div class="btn-row" style="margin-top:8px">
+            <button class="btn" onclick="adminKick()">اخراج</button>
+            <button class="btn btn-danger" onclick="adminBan()">بن</button>
+            <button class="btn btn-success" onclick="adminUnban()">آن‌بن</button>
+            <button class="btn" onclick="adminFreeze()">قفل</button>
+            <button class="btn" onclick="adminUnfreeze()">باز کردن قفل</button>
+          </div>
+          <div class="btn-row" style="margin-top:8px">
+            <input type="text" id="admin-reset-pass" value="1234" style="width:100px" placeholder="رمز جدید" />
+            <button class="btn btn-primary" onclick="adminResetPass()">ریست رمز</button>
+            <button class="btn btn-danger" onclick="adminReleaseCountry()">آزاد کردن کشور</button>
+          </div>
+        </div>
         <div class="admin-section">
           <h3>سقف بیانیه روزانه</h3>
           <div style="display:flex;gap:8px;align-items:center">
