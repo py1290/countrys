@@ -24,6 +24,154 @@ function saveAdminPassword(pw) {
   try { fs.writeFileSync(ADMIN_FILE, JSON.stringify({ password: ADMIN_PASSWORD })); } catch (e) {}
 }
 
+// ===== Security & Logging =====
+const LOG_FILE = path.join(__dirname, 'game_logs.json');
+const MAX_AUDIT = 500;
+let auditLogs = [];
+try {
+  if (fs.existsSync(LOG_FILE)) {
+    auditLogs = JSON.parse(fs.readFileSync(LOG_FILE, 'utf8'));
+    if (!Array.isArray(auditLogs)) auditLogs = [];
+  }
+} catch (e) { auditLogs = []; }
+
+function saveAudit() {
+  try {
+    if (auditLogs.length > MAX_AUDIT) auditLogs = auditLogs.slice(-MAX_AUDIT);
+    fs.writeFileSync(LOG_FILE, JSON.stringify(auditLogs));
+  } catch (e) {}
+}
+
+function audit(kind, message, meta = {}) {
+  const entry = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    time: Date.now(),
+    kind, // admin | security | game | system
+    message: String(message).slice(0, 300),
+    meta
+  };
+  auditLogs.push(entry);
+  if (auditLogs.length > MAX_AUDIT) auditLogs = auditLogs.slice(-MAX_AUDIT);
+  if (auditLogs.length % 5 === 0) saveAudit();
+  return entry;
+}
+
+// Admin login rate limit: ip/ws -> { fails, lockedUntil }
+const adminAttempts = new Map();
+const ADMIN_MAX_FAILS = 5;
+const ADMIN_LOCK_MS = 10 * 60 * 1000;
+const ADMIN_SESSION_MS = 6 * 60 * 60 * 1000; // 6 hours
+const adminSessions = new Map(); // token -> { exp }
+
+function getClientIp(ws) {
+  try {
+    const req = ws._socket;
+    return (req && req.remoteAddress) || 'unknown';
+  } catch (e) {
+    return 'unknown';
+  }
+}
+
+function checkAdminLock(key) {
+  const a = adminAttempts.get(key);
+  if (!a) return null;
+  if (a.lockedUntil && Date.now() < a.lockedUntil) {
+    return Math.ceil((a.lockedUntil - Date.now()) / 1000);
+  }
+  if (a.lockedUntil && Date.now() >= a.lockedUntil) {
+    adminAttempts.delete(key);
+  }
+  return null;
+}
+
+function recordAdminFail(key) {
+  const a = adminAttempts.get(key) || { fails: 0, lockedUntil: 0 };
+  a.fails += 1;
+  if (a.fails >= ADMIN_MAX_FAILS) {
+    a.lockedUntil = Date.now() + ADMIN_LOCK_MS;
+    a.fails = 0;
+    audit('security', 'قفل موقت ورود ادمین', { key });
+  }
+  adminAttempts.set(key, a);
+}
+
+function recordAdminSuccess(key) {
+  adminAttempts.delete(key);
+}
+
+function issueAdminSession(ws) {
+  const token = makeToken();
+  adminSessions.set(token, { exp: Date.now() + ADMIN_SESSION_MS });
+  ws.isAdmin = true;
+  ws.adminToken = token;
+  return token;
+}
+
+function validateAdmin(ws) {
+  if (!ws.isAdmin || !ws.adminToken) return false;
+  const s = adminSessions.get(ws.adminToken);
+  if (!s || Date.now() > s.exp) {
+    const tok = ws.adminToken;
+    ws.isAdmin = false;
+    ws.adminToken = null;
+    if (tok) adminSessions.delete(tok);
+    return false;
+  }
+  // slide expiration lightly
+  s.exp = Date.now() + ADMIN_SESSION_MS;
+  return true;
+}
+
+
+
+// ===== System Error Management =====
+const ERROR_FILE = path.join(__dirname, 'system_errors.json');
+const MAX_ERRORS = 200;
+let systemErrors = [];
+try {
+  if (fs.existsSync(ERROR_FILE)) {
+    systemErrors = JSON.parse(fs.readFileSync(ERROR_FILE, 'utf8'));
+    if (!Array.isArray(systemErrors)) systemErrors = [];
+  }
+} catch (e) { systemErrors = []; }
+
+function saveSystemErrors() {
+  try {
+    if (systemErrors.length > MAX_ERRORS) systemErrors = systemErrors.slice(-MAX_ERRORS);
+    fs.writeFileSync(ERROR_FILE, JSON.stringify(systemErrors));
+  } catch (e) {}
+}
+
+function logSystemError(where, err, meta = {}) {
+  const message = err && err.message ? err.message : String(err);
+  const stack = err && err.stack ? String(err.stack).slice(0, 800) : '';
+  const entry = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    time: Date.now(),
+    where: String(where).slice(0, 80),
+    message: message.slice(0, 300),
+    stack,
+    meta
+  };
+  systemErrors.push(entry);
+  if (systemErrors.length > MAX_ERRORS) systemErrors = systemErrors.slice(-MAX_ERRORS);
+  saveSystemErrors();
+  try { audit('system', `[${where}] ${message}`, meta); } catch (e) {}
+  console.error('[SYSTEM]', where, message);
+  return entry;
+}
+
+function safeHandler(where, fn) {
+  return (...args) => {
+    try {
+      return fn(...args);
+    } catch (err) {
+      logSystemError(where, err);
+    }
+  };
+}
+
+
 const MAX_PLAYERS = 50;
 const SAVE_FILE = path.join(__dirname, 'world.json');
 const SAVE_TEMP = path.join(__dirname, 'world.tmp.json');
@@ -150,6 +298,8 @@ function loadWorld() {
         if (!c.resources) c.resources = { money: c.money || START_MONEY, oil: 50, metal: 50, food: 50 };
         else { c.money = c.resources.money; }
         if (!Array.isArray(c.states)) c.states = [];
+        if (c.banned === undefined) c.banned = false;
+        if (c.frozen === undefined) c.frozen = false;
         if (c.ownerName && c.states.length === 0 && !c.conquered) {
           c.states = ["شمال", "جنوب", "شرق", "غرب", "مرکزی"].map(n => ({ name: n, buildings: {}, troops: {} }));
         }
@@ -170,7 +320,9 @@ function saveWorld() {
     fs.writeFileSync(SAVE_TEMP, JSON.stringify(world));
     fs.renameSync(SAVE_TEMP, SAVE_FILE);
     dirty = false;
-  } catch (e) { console.error('Save error:', e.message); }
+  } catch (e) {
+    logSystemError('saveWorld', e);
+  }
 }
 function markDirty() { dirty = true; }
 
@@ -250,6 +402,8 @@ function defaultStates() {
 function healCountry(c) {
   if (!c) return;
   if (!Array.isArray(c.states)) c.states = [];
+        if (c.banned === undefined) c.banned = false;
+        if (c.frozen === undefined) c.frozen = false;
   // owned country must have states
   if (c.ownerName && c.states.length === 0 && !c.conquered) {
     c.states = defaultStates();
@@ -396,7 +550,9 @@ function resetDailyIfNeeded(c) {
 
 function getPublicState(isAdmin = false) {
   return {
-    countries: world.countries.map(c => {
+    countries: (() => {
+      const onlineIds = new Set([...wss.clients].filter(cl => cl.countryId != null).map(cl => cl.countryId));
+      return world.countries.map(c => {
       const base = {
         id: c.id,
         originalName: c.originalName,
@@ -406,17 +562,23 @@ function getPublicState(isAdmin = false) {
         taken: !!c.ownerName,
         conquered: !!c.conquered || (c.states.length === 0),
         conqueredBy: c.conqueredBy || null,
-        allyIds: getAllyIds(c.id)
+        allyIds: getAllyIds(c.id),
+        online: onlineIds.has(c.id),
+        banned: !!c.banned,
+        frozen: !!c.frozen
       };
       if (isAdmin) {
-        base.money = c.money;
+        const r = ensureRes(c);
+        base.money = r.money;
+        base.resources = { ...r };
         base.military = getMilitaryPower(c);
         base.income = getCountryIncome(c);
         base.states = c.states;
         base.hasNuke = !!c.hasNuke;
       }
       return base;
-    }),
+    });
+    })(),
     log: world.log.slice(-30),
     statements: world.statements.slice(-50),
     alliances: world.alliances || [],
@@ -431,6 +593,7 @@ function getPrivateState(countryId) {
   if (countryId == null) return null;
   const c = world.countries[countryId];
   if (!c) return null;
+  healCountry(c);
   resetDailyIfNeeded(c);
   const res = ensureRes(c);
   const inc = getIncomeBreakdown(c);
@@ -439,6 +602,7 @@ function getPrivateState(countryId) {
     resources: { ...res },
     income: inc.money,
     incomeBreakdown: inc,
+    states: c.states || [],
     military: getMilitaryPower(c),
     defense: getDefensePower(c),
     neighbors: NEIGHBORS[countryId] || [],
@@ -467,7 +631,14 @@ function broadcastState() {
     }
   }
 }
-function addLog(text) { world.log.push(text); markDirty(); }
+function addLog(text) {
+  world.log.push(text);
+  markDirty();
+  // mirror important events into audit
+  if (/بن|ریست|فتح|بمب|ادمین|اتحاد|معامله/.test(text)) {
+    audit('game', text);
+  }
+}
 
 function issueSession(ws, countryId, playerName) {
   const token = makeToken();
@@ -490,8 +661,15 @@ wss.on('connection', (ws) => {
 
   ws.on('message', (raw) => {
     let msg;
-    try { msg = JSON.parse(raw); } catch { return; }
+    try {
+      try { msg = JSON.parse(raw); } catch { return; }
+    } catch (err) {
+      logSystemError('ws.parse', err);
+      return;
+    }
+    try {
     const { type, payload } = msg;
+    if (!type) return;
 
     // Auto session restore
     if (type === 'restore_session') {
@@ -526,25 +704,161 @@ wss.on('connection', (ws) => {
     }
 
     if (type === 'admin_login') {
-      if (payload.password === ADMIN_PASSWORD) {
-        ws.isAdmin = true;
-        sendTo(ws, { type: 'admin_ok', payload: { global: getGlobalState() } });
+      const ip = getClientIp(ws);
+      const lockKey = ip + ':' + (ws.id || '');
+      const wait = checkAdminLock(lockKey);
+      if (wait) {
+        audit('security', 'تلاش ورود ادمین در زمان قفل', { ip });
+        sendTo(ws, { type: 'error', payload: { message: `ورود ادمین موقتاً قفل است (${wait} ثانیه)` } });
+        return;
+      }
+      const pw = String(payload.password || '');
+      if (pw && pw === ADMIN_PASSWORD) {
+        recordAdminSuccess(lockKey);
+        const adminToken = issueAdminSession(ws);
+        audit('admin', 'ورود موفق ادمین', { ip });
+        sendTo(ws, { type: 'admin_ok', payload: { global: getGlobalState(), adminToken } });
         sendTo(ws, { type: 'state_update', payload: { public: getPublicState(true), private: getPrivateState(ws.countryId) } });
       } else {
+        recordAdminFail(lockKey);
+        audit('security', 'ورود ناموفق ادمین', { ip });
         sendTo(ws, { type: 'error', payload: { message: 'رمز ادمین اشتباه است' } });
       }
       return;
     }
 
-    if (type === 'admin_action' && ws.isAdmin) {
+    if (type === 'admin_action') {
+      if (!validateAdmin(ws)) {
+        sendTo(ws, { type: 'error', payload: { message: 'نشست ادمین معتبر نیست؛ دوباره وارد شو' } });
+        return;
+      }
       const action = payload.action;
 
+      
+      if (action === 'kick_player') {
+        const cid = payload.countryId;
+        for (const client of wss.clients) {
+          if (client.countryId === cid) {
+            client.countryId = null;
+            client.playerName = null;
+            client.sessionToken = null;
+            sendTo(client, { type: 'kicked', payload: { message: 'توسط ادمین اخراج شدی' } });
+            sendTo(client, { type: 'state_update', payload: { public: getPublicState(false), private: null } });
+          }
+        }
+        const c = world.countries[cid];
+        if (c) addLog(`ادمین بازیکن ${c.ownerName || c.name} را اخراج کرد`);
+      }
+      if (action === 'ban_player') {
+        const cid = payload.countryId;
+        if (cid >= 0 && cid < 20) {
+          world.countries[cid].banned = true;
+          for (const client of wss.clients) {
+            if (client.countryId === cid) {
+              client.countryId = null;
+              client.playerName = null;
+              client.sessionToken = null;
+              sendTo(client, { type: 'kicked', payload: { message: 'حساب شما بن شد' } });
+              sendTo(client, { type: 'state_update', payload: { public: getPublicState(false), private: null } });
+            }
+          }
+          addLog(`🚫 ادمین ${world.countries[cid].name} را بن کرد`);
+          audit('admin', 'بن بازیکن', { countryId: cid });
+        }
+      }
+      if (action === 'unban_player') {
+        const cid = payload.countryId;
+        if (cid >= 0 && cid < 20) {
+          world.countries[cid].banned = false;
+          addLog(`ادمین بن ${world.countries[cid].name} را برداشت`);
+        }
+      }
+      if (action === 'freeze_player') {
+        const cid = payload.countryId;
+        if (cid >= 0 && cid < 20) {
+          world.countries[cid].frozen = true;
+          addLog(`🔒 ادمین ${world.countries[cid].name} را قفل کرد`);
+        }
+      }
+      if (action === 'unfreeze_player') {
+        const cid = payload.countryId;
+        if (cid >= 0 && cid < 20) {
+          world.countries[cid].frozen = false;
+          addLog(`ادمین قفل ${world.countries[cid].name} را باز کرد`);
+        }
+      }
+      if (action === 'reset_player_password') {
+        const cid = payload.countryId;
+        const np = (payload.password || '1234').trim();
+        if (cid >= 0 && cid < 20 && world.countries[cid].ownerName) {
+          world.countries[cid].passwordHash = hashPass(np);
+          addLog(`ادمین رمز ${world.countries[cid].name} را ریست کرد`);
+          sendTo(ws, { type: 'info', payload: { message: 'رمز جدید: ' + np } });
+        }
+      }
+      if (action === 'release_country') {
+        const cid = payload.countryId;
+        if (cid >= 0 && cid < 20) {
+          const c = world.countries[cid];
+          for (const client of wss.clients) {
+            if (client.countryId === cid) {
+              client.countryId = null;
+              client.playerName = null;
+              client.sessionToken = null;
+              sendTo(client, { type: 'kicked', payload: { message: 'کشور آزاد شد' } });
+            }
+          }
+          removeAlliancesOf(cid);
+          c.ownerName = null;
+          c.passwordHash = null;
+          c.banned = false;
+          c.frozen = false;
+          c.conquered = false;
+          c.conqueredBy = null;
+          c.hasNuke = false;
+          c.money = START_MONEY;
+          c.resources = { money: START_MONEY, oil: 80, metal: 80, food: 80 };
+          c.states = defaultStates();
+          c.statementsToday = 0;
+          addLog(`ادمین کشور ${c.name} را آزاد کرد`);
+        }
+      }
+
+
+      if (action === 'get_system_errors') {
+        sendTo(ws, { type: 'admin_system_errors', payload: { errors: systemErrors.slice(-100).reverse() } });
+        return;
+      }
+      if (action === 'clear_system_errors') {
+        systemErrors = [];
+        saveSystemErrors();
+        audit('admin', 'پاک کردن خطاهای سیستمی');
+        sendTo(ws, { type: 'admin_system_errors', payload: { errors: [] } });
+        sendTo(ws, { type: 'info', payload: { message: 'خطاهای سیستمی پاک شد' } });
+        return;
+      }
+      if (action === 'get_logs') {
+        const kind = payload.kind || 'all';
+        let list = auditLogs.slice(-200);
+        if (kind !== 'all') list = list.filter(l => l.kind === kind);
+        sendTo(ws, { type: 'admin_logs', payload: { logs: list.reverse() } });
+        return;
+      }
+      if (action === 'clear_logs') {
+        auditLogs = [];
+        saveAudit();
+        audit('admin', 'پاک کردن لاگ‌ها');
+        sendTo(ws, { type: 'admin_logs', payload: { logs: [] } });
+        sendTo(ws, { type: 'info', payload: { message: 'لاگ‌ها پاک شد' } });
+        return;
+      }
       if (action === 'reset_world') {
         world = createEmptyWorld();
         sessions.clear();
         globalPhase = 'peace';
         warEndTime = null;
         globalMessage = '🔄 سرور توسط ادمین ریست شد';
+        audit('admin', 'ریست کامل سرور');
         dirty = true;
         saveWorld();
         broadcastAll({ type: 'global_update', payload: getGlobalState() });
@@ -708,6 +1022,7 @@ wss.on('connection', (ws) => {
         saveAdminPassword(np);
         sendTo(ws, { type: 'info', payload: { message: 'رمز ادمین عوض شد' } });
         addLog('رمز ادمین تغییر کرد');
+        audit('security', 'تغییر رمز ادمین');
       }
 
       markDirty();
@@ -761,6 +1076,7 @@ wss.on('connection', (ws) => {
       const password = (payload.password || '').trim();
       const country = world.countries.find(c => c.ownerName === name);
       if (!country) return sendTo(ws, { type: 'error', payload: { message: 'کشوری با این اسم پیدا نشد' } });
+      if (country.banned) return sendTo(ws, { type: 'error', payload: { message: 'این حساب بن شده است' } });
       if (country.states.length === 0) return sendTo(ws, { type: 'error', payload: { message: 'کشور شما فتح شده است' } });
       if (!country.passwordHash || country.passwordHash !== hashPass(password)) {
         return sendTo(ws, { type: 'error', payload: { message: 'رمز اشتباه است' } });
@@ -777,6 +1093,8 @@ wss.on('connection', (ws) => {
     if (type === 'action' && ws.countryId != null) {
       const country = world.countries[ws.countryId];
       if (!country || country.ownerName !== ws.playerName) return;
+      if (country.banned) return sendTo(ws, { type: 'error', payload: { message: 'حساب شما بن است' } });
+      if (country.frozen) return sendTo(ws, { type: 'error', payload: { message: 'کشور شما توسط ادمین قفل شده' } });
       if (country.states.length === 0) return sendTo(ws, { type: 'error', payload: { message: 'کشور شما فتح شده' } });
 
       const action = payload.action;
@@ -1064,9 +1382,14 @@ wss.on('connection', (ws) => {
       broadcastState();
       saveWorld();
     }
+    } catch (err) {
+      logSystemError('ws.handler', err, { type: msg && msg.type, player: ws.playerName || null });
+      try { sendTo(ws, { type: 'error', payload: { message: 'خطای سیستمی رخ داد' } }); } catch (e) {}
+    }
   });
 
   ws.on('close', () => {});
+  ws.on('error', (err) => { logSystemError('ws.socket', err); });
 });
 
 setInterval(() => {
@@ -1078,8 +1401,15 @@ setInterval(() => {
   }
 }, 5000);
 
-process.on('SIGINT', () => { dirty = true; saveWorld(); process.exit(0); });
-process.on('SIGTERM', () => { dirty = true; saveWorld(); process.exit(0); });
+process.on('SIGINT', () => { dirty = true; saveWorld(); saveAudit(); saveSystemErrors(); process.exit(0); });
+process.on('SIGTERM', () => { dirty = true; saveWorld(); saveAudit(); saveSystemErrors(); process.exit(0); });
+
+process.on('uncaughtException', (err) => {
+  logSystemError('uncaughtException', err);
+});
+process.on('unhandledRejection', (reason) => {
+  logSystemError('unhandledRejection', reason instanceof Error ? reason : new Error(String(reason)));
+});
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
